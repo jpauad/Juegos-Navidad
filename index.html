@@ -2536,15 +2536,15 @@ const CLIPS=new Set();fetch('voz/clips.json',{cache:'no-store'}).then(r=>r.ok?r.
 const CL={open:['08','09'],steal:['10','11','12'],chal:['14','15'],win:['16','17'],lose:['18','19'],turn:['05','06'],intro:['01'],applause:['02'],start:['03'],r1:['04'],pend:['07'],robbed:['13'],r2:['20'],time:['21'],end:['22']};
 const hasClip=k=>AR()&&VO.on&&(CL[k]||[]).some(n=>CLIPS.has(n));
 function playClip(k){const opts=(CL[k]||[]).filter(n=>CLIPS.has(n));if(!opts.length||VO.mute)return Promise.resolve();const n=pick(opts);
-  VO.pending++;const p=sayQ.then(()=>new Promise(res=>{let done=false;const fin=()=>{if(done)return;done=true;res()};const a=new Audio('voz/'+n+'.mp3');a.volume=1;a.onended=a.onerror=fin;a.play().catch(fin);setTimeout(fin,15000)})).then(()=>{VO.pending--});sayQ=p.catch(()=>{});return p}
+  VO.pending++;const t0=Date.now();const p=sayQ.then(()=>new Promise(res=>{let done=false;const fin=()=>{if(done)return;done=true;if(VO.cur&&VO.cur.fin===fin)VO.cur=null;res()};if(t0<VO.cutBefore)return fin();const a=new Audio('voz/'+n+'.mp3');VO.cur={t0,fin,a};a.volume=1;a.onended=a.onerror=fin;a.play().catch(fin);setTimeout(fin,15000)})).then(()=>{VO.pending--});sayQ=p.catch(()=>{});return p}
 function say(text,delay){
   text=String(text);const mk=text.match(/^§(\w+)§\s*/);
   if(mk){text=text.slice(mk[0].length);if(hasClip(mk[1])){playClip(mk[1]);if(!text.trim())return sayQ}else{text=pick(FL.ar[mk[1]]||[''])+' '+text}}
   text=clean(text);if(!text||VO.mute)return Promise.resolve();
-  VO.pending++;
+  VO.pending++;const t0=Date.now();
   const p=sayQ.then(()=>new Promise(res=>{
-    let done=false;const fin=()=>{if(done)return;done=true;res()};
-    const start=()=>{showSub(text);
+    let done=false;const fin=()=>{if(done)return;done=true;if(VO.cur&&VO.cur.fin===fin)VO.cur=null;res()};
+    const start=()=>{if(t0<VO.cutBefore)return fin();VO.cur={t0,fin,tts:true};showSub(text);
       if(!VO.on||!hasTTS){setTimeout(fin,Math.min(9000,1200+text.length*55));return}
       const parts=(text.replace(/[¡¿"“”«»]/g,'').match(/[^.!?,;:]*[.!?,;:]+|[^.!?,;:]+$/g)||[text]).map(x=>x.replace(/[,;:]+$/,'').trim()).filter(x=>/[\p{L}\d]/u.test(x));if(!parts.length){setTimeout(fin,300);return}let left=parts.length;
       parts.forEach(pt=>{const u=new SpeechSynthesisUtterance(pt);if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='es-CL';u.rate=VO.style==='ar'?1.18:1.05;u.pitch=VO.style==='ar'?(MALE.test((VO.voice||{}).name||'')?1.0:1.08):1.02;u.onend=u.onerror=()=>{if(--left<=0)fin()};speechSynthesis.speak(u)});
@@ -2552,6 +2552,8 @@ function say(text,delay){
     delay?setTimeout(start,delay):start();
   })).then(()=>{VO.pending--});
   sayQ=p.catch(()=>{});return p}
+function cutOld(ms){VO.cutBefore=Date.now()-ms;const c=VO.cur;if(c&&c.t0<VO.cutBefore){if(c.a)try{c.a.pause()}catch(e){}if(c.tts&&hasTTS)speechSynthesis.cancel();c.fin()}}
+document.addEventListener('click',e=>{if(!DEMO.on&&e.target.closest&&e.target.closest('button'))cutOld(0)},true);
 function hush(){if(hasTTS)speechSynthesis.cancel();sayQ=Promise.resolve();VO.pending=0}
 let subT=null;
 function showSub(t){let s=document.getElementById('subs');if(!s){s=document.createElement('div');s.id='subs';document.body.appendChild(s)}
@@ -2589,6 +2591,7 @@ function narrate(){
   const sig=JSON.stringify([S.screen,S.asr&&[S.asr.phase,S.asr.round,S.asr.actor,!!S.asr.pending,S.asr.chal&&[S.asr.chal.stage,S.asr.chal.game],S.asr.log&&S.asr.log.length],S.g&&[S.g.key,S.g.phase,S.g.prompt,S.g.imitator]]);
   if(lastSig===null){lastSig=sig;lastLog=S.asr&&S.asr.log?S.asr.log.length:0;return}
   if(sig===lastSig)return; lastSig=sig;
+  cutOld(2500);
   if(S.screen==='asr'&&S.asr&&S.asr.log)narrASR();else narrGame();
 }
 function narrASR(){
