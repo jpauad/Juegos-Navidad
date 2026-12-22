@@ -3021,8 +3021,8 @@ function chalPanel(R){
 
 /* ---------- ruleta (rueda) ---------- */
 let wheelRot=0;
-function wheelSVG(){
-  const items=S.castigos, n=items.length, seg=360/n, R=100;
+function wheelSVG(items,labels){
+  items=items||S.castigos; const n=items.length, seg=360/n, R=100;
   const cols=['#e2433b','#1f7a4a','#f5c542','#2f6fb3','#b8302a','#2a9a5f','#e8a33a','#7a4bb3'];
   let s=`<svg viewBox="-105 -105 210 210" class="wheel" style="transform:rotate(${wheelRot}deg)">`;
   items.forEach((it,i)=>{
@@ -3030,7 +3030,8 @@ function wheelSVG(){
     const x0=R*Math.cos(a0),y0=R*Math.sin(a0),x1=R*Math.cos(a1),y1=R*Math.sin(a1);
     const am=((i+.5)*seg-90)*Math.PI/180;
     s+=`<path d="M0 0 L${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 ${seg>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}Z" fill="${cols[i%cols.length]}" stroke="#fff" stroke-width="1"/>`;
-    s+=`<text x="${(70*Math.cos(am)).toFixed(2)}" y="${(70*Math.sin(am)).toFixed(2)}" font-size="${n>12?13:16}" text-anchor="middle" dominant-baseline="central">${esc(it[0])}</text>`;
+    const er=labels?84:70;s+=`<text x="${(er*Math.cos(am)).toFixed(2)}" y="${(er*Math.sin(am)).toFixed(2)}" font-size="${n>12?13:16}" text-anchor="middle" dominant-baseline="central">${esc(it[0])}</text>`;
+    if(labels){const deg=(i+.5)*seg-90;s+=`<text transform="rotate(${deg.toFixed(1)}) translate(43 0)" font-size="9" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" style="paint-order:stroke;stroke:#0006;stroke-width:2px">${esc(labels[i])}</text>`}
   });
   return s+`<circle r="14" fill="#fdf8ee" stroke="#f5c542" stroke-width="3"/><text font-size="14" text-anchor="middle" dominant-baseline="central">🎄</text></svg>`;
 }
@@ -3191,9 +3192,14 @@ const A=window.A={
   asrUndo(){const s=S.asrHist.pop();if(!s)return;S.asr=JSON.parse(s);S.asr.turnEnd=Date.now()+S.asr.secs*1000;$('#modal').innerHTML='';modalAfter=null;modalFail=null;A.asrPhones();save();render()},
   asrReset(){if(!confirm('¿Borrar el amigo secreto y empezar de nuevo?'))return;S.asr={phase:'setup',sel:S.asr&&S.asr.sel};S.asrHist=[];save();render()},
   /* desafíos */
-  chalRandom(){const c=S.asr.chal;if(!c||c.stage!=='pick')return;const fin=pick(CH_GAMES);let k=0;const b=document.querySelectorAll('.card button');b.forEach(x=>x.disabled=true);
-    const iv=setInterval(()=>{const e=$('#chshuf');if(e){const x=CH_GAMES[k++%CH_GAMES.length];e.textContent=x[1]+' '+x[2]}},110);
-    setTimeout(()=>{clearInterval(iv);A.chalSet(fin[0])},2200)},
+  chalRandom(){const c=S.asr.chal;if(!c||c.stage!=='pick'||c.spinning)return;c.spinning=1;
+    const items=CH_GAMES.map(x=>[x[1],x[2]]),labels=['Imitación','Mímica','2 verdades','Absurdas','¿Quién?','Ruleta'].slice(0,items.length),n=items.length,seg=360/n,i=Math.floor(Math.random()*n);
+    $('#modal').innerHTML=`<div class="modal"><div class="box"><h2>🎡 ¡Sorteo del desafío!</h2><p class="huge" style="font-size:2em">${esc(nm(c.thief))} vs ${esc(nm(c.victim))}</p>
+      <div class="wheelwrap"><div class="pointer"></div>${wheelSVG(items,labels)}</div><div id="wres"></div></div></div>`;
+    const target=360-((i+.5)*seg)+(Math.random()-.5)*seg*.6;wheelRot=wheelRot-(((wheelRot%360)+360)%360)+360*6+target;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{const svg=$('#modal .wheel');if(svg)svg.style.transform=`rotate(${wheelRot}deg)`;SFX.wheel()}));
+    setTimeout(()=>{const g=CH_GAMES[i];$('#wres').innerHTML=`<div class="result">${esc(g[1])} ${esc(g[2])}</div>`;SFX.chime();
+      setTimeout(()=>{$('#modal').innerHTML='';delete c.spinning;A.chalSet(g[0])},1800)},4400)},
   chalSet(game){const R=S.asr,c=R.chal;if(!c)return;c.game=game;c.key=uid();c.answers={};c.manual={};const T=c.thief,V=c.victim,TP=P(T)||{};
     const others=[T,V];
     if(game==='ruleta'){c.stage='go';save();render();A.chalWheel();return}
