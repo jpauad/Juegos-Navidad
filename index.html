@@ -92,6 +92,8 @@ details{margin:8px 0} summary{cursor:pointer;font-weight:700;color:var(--gold)}
 .emo.sel{background:var(--gold)}
 #subs{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(900px,92vw);background:rgba(0,0,0,.82);color:#fff;font-size:clamp(1rem,2.2vw,1.5rem);font-weight:700;padding:10px 18px;border-radius:14px;z-index:80;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center}
 body.demo .top{background:#5c1f1c}
+.wa{display:inline-flex;align-items:center;gap:6px;background:#25d366;color:#073b1d;font-weight:800;text-decoration:none;border-radius:14px;padding:.7em 1.1em}
+.wa:hover{filter:brightness(1.1)}
 .snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .snow i{position:absolute;top:-10px;color:#fff;opacity:.5;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(110vh)}}
@@ -2465,6 +2467,7 @@ const addPts=(pid,n)=>{S.points[pid]=(S.points[pid]||0)+n};
 const newCode=()=>{const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<4;i++)c+=L[Math.floor(Math.random()*L.length)];return c};
 if(!S.code){S.code=newCode();save()}
 const joinURL=()=>location.origin+location.pathname+location.search+'#join='+S.code;
+const waText=()=>'🎄 ¡Prepárate para el Gran Juego de Navidad del Comando Garra! Entra aquí y responde la entrevista: '+joinURL();
 
 /* ================= RELATOR (voz) y EFECTOS ================= */
 const VO={on:store.get('cg_vo',true),sfx:store.get('cg_sfx',true),voice:null,pending:0,mute:false};
@@ -2725,7 +2728,8 @@ SCREENS.lobby=()=>{
   return `<div class="grid" style="grid-template-columns:minmax(260px,340px) 1fr">
   <div class="card center">
     <h2>📱 ¡Escanea y preséntate!</h2>
-    ${isFile?'<p class="muted">Abierta como archivo local: los celulares no pueden entrar. Usa el link publicado.</p>':`<div class="qr">${qr}</div><p>Sala</p><div class="code">${esc(S.code)}</div>`}
+    ${isFile?'<p class="muted">Abierta como archivo local: los celulares no pueden entrar. Usa el link publicado.</p>':`<div class="qr">${qr}</div><p>Sala</p><div class="code">${esc(S.code)}</div>
+    <div class="row" style="justify-content:center;margin-top:8px"><a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(waText())}">💬 Compartir por WhatsApp</a><button class="b-ghost" onclick="A.copyLink()">🔗 Copiar link</button></div>`}
     <p class="status">${esc(peerState)}</p>
   </div>
   <div class="card">
@@ -3010,6 +3014,8 @@ const A=window.A={
   toggleVO(){VO.on=!VO.on;store.set('cg_vo',VO.on);if(!VO.on)hush();else say('Hola, soy el relator del Comando Garra.');render()},
   toggleSFX(){VO.sfx=!VO.sfx;store.set('cg_sfx',VO.sfx);if(VO.sfx)SFX.chime();render()},
   demo(){runDemo()}, endDemo(){endDemo()},
+  copyLink(){const t=waText();const ok=()=>{const b=document.querySelector('button[onclick="A.copyLink()"]');if(b){b.textContent='✅ Copiado';setTimeout(()=>{b.textContent='🔗 Copiar link'},2000)}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,()=>prompt('Copia este mensaje:',t));else prompt('Copia este mensaje:',t)},
   spotClose(){clearTimeout(spotTimer);$('#modal').innerHTML='';showSpot()},
   spot(pid){spotQ.push(pid);showSpot()},
   interview(pid){const p=P(pid)||{};const f=(id,l,v,ph)=>`<label style="display:block;text-align:left;margin:6px 0">${l}<input id="iv_${id}" value="${esc(v||'')}" placeholder="${ph||''}" style="width:100%"></label>`;
