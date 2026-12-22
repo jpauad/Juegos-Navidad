@@ -2428,7 +2428,8 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const qs=new URLSearchParams(location.search);
-function peerOpts(){const ph=qs.get('ph');if(!ph)return {debug:1};const [host,port]=ph.split(':');return {host,port:+port||9000,path:'/',secure:false,debug:1}}
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
+function peerOpts(){const ph=qs.get('ph');if(!ph)return {debug:1,config:ICE,pingInterval:4000};const [host,port]=ph.split(':');return {host,port:+port||9000,path:'/',secure:false,debug:1}}
 const PREFIX='cgarra26-';
 (function snow(){const s=$('#snow');for(let i=0;i<28;i++){const e=document.createElement('i');e.textContent=pick(['❄','✦','❅','·']);e.style.left=Math.random()*100+'vw';e.style.fontSize=(8+Math.random()*16)+'px';e.style.animationDuration=(8+Math.random()*14)+'s';e.style.animationDelay=(-Math.random()*20)+'s';s.appendChild(e)}})();
 
@@ -2643,6 +2644,7 @@ async function runDemo(){
 function endDemo(){DEMO.stop=true;hush();VO.mute=false;if(!DEMO.on)return;DEMO.on=false;S=JSON.parse(DEMO.real);document.body.classList.remove('demo');$('#modal').innerHTML='';lastSig=null;S.screen='lobby';render();narrate()}
 
 /* ---------- red ---------- */
+setInterval(()=>{try{if(peer&&!peer.destroyed&&peer.disconnected){peer.reconnect()}}catch(e){}},8000);
 function startPeer(){
   if(typeof Peer==='undefined'){peerState='Sin conexión para celulares (se juega solo en pantalla)';render();return}
   try{peer&&peer.destroy()}catch(e){}
@@ -2654,7 +2656,7 @@ function startPeer(){
   });
   peer.on('disconnected',()=>{peerState='Reconectando…';render();setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
   peer.on('error',e=>{
-    if(e.type==='unavailable-id'){retries++;if(retries>4){S.code=newCode();save();retries=0}peerState='Abriendo sala…';render();setTimeout(startPeer,3000)}
+    if(e.type==='unavailable-id'){retries++;peerState=retries>3?'Abriendo la sala '+S.code+'… (si recargaste, espera un minuto; el código no cambia)':'Abriendo sala…';render();setTimeout(startPeer,4000)}
     else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){peerState='Sin internet para celulares, reintentando…';render();setTimeout(startPeer,5000)}
   });
 }
@@ -3224,19 +3226,39 @@ function playerMain(code){
   function shell(inner){app.innerHTML=`<div class="phone"><div class="row" style="justify-content:space-between"><b>🎄 Comando Garra</b><span class="status">${esc(myName?myName+' · ':'')}${esc(status)}</span></div>${inner}</div>`}
   function joinForm(){shell(`<div class="card center" style="margin-top:20px"><h2>¡Bienvenido a la cena!</h2><p>Sala <b style="color:var(--gold)">${esc(code)}</b></p><p>¿Cómo te llamas?</p><input id="nm" maxlength="24" value="${esc(name)}" style="width:100%;font-size:1.3em" placeholder="Tu nombre" onkeydown="if(event.key==='Enter')JOIN()"><p><button class="b-gold big" style="width:100%" onclick="JOIN()">Entrar 🎅</button></p></div>`)}
   window.JOIN=()=>{const n=($('#nm').value||'').trim().slice(0,24);if(!n)return;name=n;store.set('cg_name',n);connect()};
+  let dialTok=0,dialT=null,peerT=null,fails=0,connected=false;
+  const help=()=>fails>=2?`<p class="muted" style="text-align:left;font-size:.95em">Si no conecta:<br>• Revisa que la pantalla (el notebook) tenga el juego abierto.<br>• Usa el mismo wifi de la casa y apaga la VPN si tienes.<br>• Prueba con los datos móviles en vez del wifi.<br>• O recarga esta página.</p><button class="b-gold big" style="width:100%" onclick="RETRY()">🔄 Reintentar ahora</button>`:'';
+  function waiting(msg){status=msg;if(!view)shell(`<div class="card center" style="margin-top:20px"><p class="prompt">⏳</p><p>${esc(msg)}</p>${help()}</div>`);else draw()}
+  window.RETRY=()=>{fails=0;try{peer&&peer.destroy()}catch(e){}peer=null;connect()};
   function connect(){
-    status='Conectando…';shell(`<div class="card center" style="margin-top:20px"><p class="prompt">⏳</p><p>Conectando con la pantalla…</p></div>`);
     if(typeof Peer==='undefined'){status='';shell('<div class="card center">No se pudo cargar. Revisa el wifi y recarga.</div>');return}
-    if(!peer||peer.destroyed){peer=new Peer(peerOpts());peer.on('open',dial);peer.on('error',e=>{if(e.type==='peer-unavailable'){status='Pantalla no encontrada';draw();setTimeout(dial,3000)}else if(['network','server-error','socket-error'].includes(e.type)){status='Sin conexión';draw();setTimeout(()=>{try{peer.destroy()}catch(x){}connect()},4000)}});peer.on('disconnected',()=>{try{peer.reconnect()}catch(x){}})}
-    else if(peer.open)dial();
+    clearTimeout(peerT);
+    if(!peer||peer.destroyed){
+      waiting('Conectando al servidor…');
+      peer=new Peer(peerOpts());const me=peer;
+      peerT=setTimeout(()=>{if(me===peer&&!me.open){fails++;try{me.destroy()}catch(e){}peer=null;connect()}},12000);
+      me.on('open',()=>{if(me!==peer)return;clearTimeout(peerT);dial()});
+      me.on('error',e=>{if(me!==peer)return;
+        if(e.type==='peer-unavailable'){fails++;waiting('Pantalla no encontrada. ¿Está abierto el juego en el notebook? Reintentando…');clearTimeout(dialT);dialT=setTimeout(dial,3000)}
+        else if(['network','server-error','socket-error','socket-closed','disconnected'].includes(e.type)){fails++;waiting('Sin conexión, reintentando…');clearTimeout(peerT);peerT=setTimeout(()=>{try{me.destroy()}catch(x){}peer=null;connect()},3000)}
+        else{fails++;clearTimeout(dialT);dialT=setTimeout(dial,3000)}});
+      me.on('disconnected',()=>{if(me!==peer)return;setTimeout(()=>{try{if(!me.destroyed)me.reconnect()}catch(x){}},1000)});
+    } else if(peer.open)dial();
   }
   function dial(){
+    if(!peer||!peer.open){connect();return}
+    const tok=++dialTok;clearTimeout(dialT);
     try{conn&&conn.close()}catch(e){}
-    conn=peer.connect(PREFIX+code,{reliable:true});
-    conn.on('open',()=>{status='Conectado ✅';conn.send({t:'hello',pid:dev,name})});
-    conn.on('data',d=>{if(!d)return;if(d.t==='welcome'){myName=d.name;draw()}else if(d.t==='view'){view=d.view;draw()}});
-    conn.on('close',()=>{status='Reconectando…';draw();setTimeout(dial,2000)});
+    waiting(fails?'Buscando la pantalla… (intento '+(fails+1)+')':'Buscando la pantalla…');
+    const c=peer.connect(PREFIX+code,{reliable:true});conn=c;
+    dialT=setTimeout(()=>{if(tok!==dialTok||c.open)return;fails++;try{c.close()}catch(e){}
+      if(fails%3===0){try{peer.destroy()}catch(e){}peer=null;connect()}else dial()},10000);
+    c.on('open',()=>{if(tok!==dialTok)return;clearTimeout(dialT);fails=0;connected=true;status='Conectado ✅';c.send({t:'hello',pid:dev,name});draw()});
+    c.on('data',d=>{if(tok!==dialTok||!d)return;if(d.t==='welcome'){myName=d.name;draw()}else if(d.t==='view'){view=d.view;draw()}});
+    c.on('error',()=>{if(tok!==dialTok)return;fails++;clearTimeout(dialT);dialT=setTimeout(dial,2000)});
+    c.on('close',()=>{if(tok!==dialTok)return;connected=false;status='Reconectando…';draw();clearTimeout(dialT);dialT=setTimeout(dial,2000)});
   }
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&name&&!(conn&&conn.open)){fails=0;dial()}});
   window.ANS=(key,val)=>{sent[key]=val;try{conn.send({t:'ans',key,val})}catch(e){}draw()};
   window.SENDTXT=key=>{const t=($('#ptxt').value||'').trim();if(t)ANS(key,t)};
   window.EDIT=key=>{delete sent[key];draw()};
@@ -3271,7 +3293,7 @@ function playerMain(code){
   function draw(){
     const v=view;
     if(v&&v.v==='profile')return drawProfile();
-    if(!v){shell(`<div class="card center" style="margin-top:20px"><p class="prompt">⏳</p><p>${esc(status)}</p></div>`);return}
+    if(!v){shell(`<div class="card center" style="margin-top:20px"><p class="prompt">⏳</p><p>${esc(status)}</p>${help()}</div>`);return}
     if(v.v==='wait') return shell(`<div class="card center" style="margin-top:20px"><p class="prompt" style="font-size:1.8em">${esc(v.msg)}</p></div>`);
     if(v.v==='vote') return shell(`<div class="card" style="margin-top:14px"><p class="prompt" style="font-size:1.4em">${esc(v.prompt)}</p>${v.options.map(o=>`<button class="opt ${sent[v.key]===o.id?'sel':''}" onclick='ANS(${JSON.stringify(v.key)},${JSON.stringify(o.id)})'>${esc(o.label)}</button>`).join('')}${sent[v.key]!==undefined?'<p class="center">✅ Voto enviado. Puedes cambiarlo hasta que revelen.</p>':''}</div>`);
     if(v.v==='text'){const done=sent[v.key];return shell(`<div class="card" style="margin-top:14px"><p class="prompt" style="font-size:1.4em">${esc(v.prompt)}</p>${done?`<p class="ansbox">${esc(done)}</p><p class="center">✅ Enviada</p><button class="b-ghost" style="width:100%" onclick='EDIT(${JSON.stringify(v.key)})'>Cambiar</button>`:`<textarea id="ptxt" maxlength="80" placeholder="Tu respuesta más chistosa (sin groserías 😇)"></textarea><button class="b-gold big" style="width:100%;margin-top:8px" onclick='SENDTXT(${JSON.stringify(v.key)})'>Enviar</button>`}</div>`)}
