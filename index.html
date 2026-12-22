@@ -2431,6 +2431,35 @@ const qs=new URLSearchParams(location.search);
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
 function peerOpts(){const ph=qs.get('ph');if(!ph)return {debug:1,config:ICE,pingInterval:4000};const [host,port]=ph.split(':');return {host,port:+port||9000,path:'/',secure:false,debug:1}}
 const PREFIX='cgarra26-';
+/* ===== Respaldo cifrado por MQTT sobre WebSocket (cuando WebRTC no abre) ===== */
+const MQ_BROKERS=(qs.get('mq')?[qs.get('mq')]:['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt']);
+const b64u={enc:a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
+const TE=new TextEncoder(),TD=new TextDecoder();
+async function relayKeys(rk){const raw=b64u.dec(rk);const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));const topic='cgarra26/'+[...h.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('');return {key,topic}}
+async function seal(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,TE.encode(JSON.stringify(obj))));const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return out}
+async function unseal(key,buf){const iv=buf.slice(0,12);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,buf.slice(12));return JSON.parse(TD.decode(pt))}
+function mqStr(s){const b=TE.encode(s);return [b.length>>8,b.length&255,...b]}
+function mqLen(n){const o=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;o.push(d)}while(n>0);return o}
+/* cliente MQTT 3.1.1 mínimo, QoS 0, reconexión automática */
+function MQ(url,subs,onMsg,onState){
+  let ws=null,alive=false,closed=false,buf=new Uint8Array(0),ping=null,retry=1000;
+  const st=s=>{try{onState&&onState(s)}catch(e){}};
+  function open(){if(closed)return;try{ws=new WebSocket(url,'mqtt')}catch(e){return later()}ws.binaryType='arraybuffer';
+    ws.onopen=()=>{const id=TE.encode('cg'+Math.random().toString(36).slice(2,12));const vh=[0,4,77,81,84,84,4,2,0,45];const pl=[id.length>>8,id.length&255,...id];const body=[...vh,...pl];ws.send(new Uint8Array([0x10,...mqLen(body.length),...body]))};
+    ws.onmessage=e=>{const a=new Uint8Array(e.data);const nb=new Uint8Array(buf.length+a.length);nb.set(buf);nb.set(a,buf.length);buf=nb;parse()};
+    const me=ws;ws.onclose=ws.onerror=()=>{if(me.__done)return;me.__done=1;if(alive){alive=false;st(false)}clearInterval(ping);if(!closed)later()}}
+  function later(){setTimeout(open,retry);retry=Math.min(15000,retry*2)}
+  function parse(){for(;;){if(buf.length<2)return;let m=1,len=0,i=1,d;do{if(i>=buf.length)return;d=buf[i++];len+=(d&127)*m;m*=128}while(d&128);if(buf.length<i+len)return;
+    const fb=buf[0],type=fb>>4,body=buf.slice(i,i+len);buf=buf.slice(i+len);
+    if(type===2){if(body[1]!==0){try{ws.close()}catch(e){}continue}retry=1000;subs.forEach(t=>sub(t));alive=true;st(true);ping=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]))}catch(e){}},25000)}
+    else if(type===3){const qos=(fb>>1)&3;const tl=(body[0]<<8)|body[1];const topic=TD.decode(body.slice(2,2+tl));let p=2+tl;if(qos>0)p+=2;try{onMsg(topic,body.slice(p))}catch(e){console.error(e)}}}}
+  let pid=1;function sub(t){const b=[(pid>>8)&255,pid&255,...mqStr(t),0];pid=(pid%60000)+1;ws.send(new Uint8Array([0x82,...mqLen(b.length),...b]))}
+  open();
+  return {get alive(){return alive},subscribe(t){subs.push(t);if(alive)sub(t)},
+    publish(t,payload){if(!alive||!ws||ws.readyState!==1)return false;const b=[...mqStr(t),...payload];ws.send(new Uint8Array([0x30,...mqLen(b.length),...b]));return true},
+    close(){closed=true;clearInterval(ping);try{ws.close()}catch(e){}}}}
+
 (function snow(){const s=$('#snow');for(let i=0;i<28;i++){const e=document.createElement('i');e.textContent=pick(['❄','✦','❅','·']);e.style.left=Math.random()*100+'vw';e.style.fontSize=(8+Math.random()*16)+'px';e.style.animationDuration=(8+Math.random()*14)+'s';e.style.animationDelay=(-Math.random()*20)+'s';s.appendChild(e)}})();
 
 /* ============ contenido ============ */
@@ -2447,8 +2476,8 @@ const CASTIGOS_DEF=[
 ];
 
 /* ============ modo ============ */
-const hashJoin=(location.hash.match(/join=([A-Z0-9]+)/i)||[])[1];
-if(hashJoin) playerMain(hashJoin.toUpperCase()); else hostMain();
+const hashM=location.hash.match(/join=([A-Z0-9]+)(?:\.([A-Za-z0-9_-]{16,}))?/i);const hashJoin=hashM&&hashM[1];
+if(hashJoin) playerMain(hashJoin.toUpperCase(),hashM[2]||null); else hostMain();
 
 /* =====================================================================
    ANFITRIÓN
@@ -2467,7 +2496,17 @@ const online=pid=>!!conns[pid];
 const addPts=(pid,n)=>{S.points[pid]=(S.points[pid]||0)+n};
 const newCode=()=>{const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<4;i++)c+=L[Math.floor(Math.random()*L.length)];return c};
 if(!S.code){S.code=newCode();save()}
-const joinURL=()=>location.origin+location.pathname+location.search+'#join='+S.code;
+if(!S.rk){S.rk=b64u.enc(crypto.getRandomValues(new Uint8Array(16)));store.set('cg_host',S)}
+const joinURL=()=>location.origin+location.pathname+location.search+'#join='+S.code+'.'+S.rk;
+/* respaldo cifrado: escuchar celulares que no logran WebRTC */
+const vmap={};
+(async()=>{try{const {key,topic}=await relayKeys(S.rk);
+  MQ_BROKERS.forEach(url=>{const mq=MQ(url,[topic+'/h'],async(t,buf)=>{let env;try{env=await unseal(key,buf)}catch(e){return}
+    const dev=String(env.dev||'').slice(0,40);if(!dev)return;let vc=vmap[dev];
+    if(!vc){vc=vmap[dev]={open:true,relay:true,dev,mq,last:0,send(x){seal(key,x).then(b=>vc.mq.publish(topic+'/p/'+dev,b)).catch(()=>{})}}}
+    vc.mq=mq;vc.last=Date.now();vc.open=true;const d=env.d;if(!d)return;if(d.t!=='hello'&&!Object.values(conns).includes(vc)){vc.send({t:'who'});return}if(d.t==='ping')return;onData(vc,d)})});
+  setInterval(()=>{let ch=false;for(const dev in vmap){const vc=vmap[dev];if(vc.open&&Date.now()-vc.last>45000){vc.open=false;for(const k in conns)if(conns[k]===vc){delete conns[k];ch=true}}}if(ch&&!DEMO.on)render()},10000);
+}catch(e){console.error('relay',e)}})();
 const waText=()=>'🎄 ¡Prepárate para el Gran Juego de Navidad del Comando Garra! Entra aquí y responde la entrevista: '+joinURL();
 
 /* ================= RELATOR (voz) y EFECTOS ================= */
@@ -2671,7 +2710,7 @@ function onData(c,d){
       S.devmap[dev]=pid;
     }
     conns[pid]=c; save();
-    c.send({t:'welcome',name:nm(pid)});
+    c.send({t:'welcome',name:nm(pid),rk:S.rk});
     if(!P(pid).reg)lastView[pid]={v:'profile',name:nm(pid)};
     c.send({t:'view',view:lastView[pid]||globalView});
     render();
@@ -3219,14 +3258,26 @@ if(S.screen==='asr'&&S.asr&&S.asr.phase==='shuffle'){S.asr.phase='play';S.asr.tu
 /* =====================================================================
    CELULAR
    ===================================================================== */
-function playerMain(code){
+function playerMain(code,rk){
+  rk=rk||store.get('cg_rk_'+code,null);if(rk)store.set('cg_rk_'+code,rk);
   let dev=store.get('cg_dev',null); if(!dev){dev='d'+uid()+uid();store.set('cg_dev',dev)}
   let name=store.get('cg_name',''); let peer=null, conn=null, view=null, status='', myName='', sent={};
   const app=$('#app');
   function shell(inner){app.innerHTML=`<div class="phone"><div class="row" style="justify-content:space-between"><b>🎄 Comando Garra</b><span class="status">${esc(myName?myName+' · ':'')}${esc(status)}</span></div>${inner}</div>`}
   function joinForm(){shell(`<div class="card center" style="margin-top:20px"><h2>¡Bienvenido a la cena!</h2><p>Sala <b style="color:var(--gold)">${esc(code)}</b></p><p>¿Cómo te llamas?</p><input id="nm" maxlength="24" value="${esc(name)}" style="width:100%;font-size:1.3em" placeholder="Tu nombre" onkeydown="if(event.key==='Enter')JOIN()"><p><button class="b-gold big" style="width:100%" onclick="JOIN()">Entrar 🎅</button></p></div>`)}
-  window.JOIN=()=>{const n=($('#nm').value||'').trim().slice(0,24);if(!n)return;name=n;store.set('cg_name',n);connect()};
-  let dialTok=0,dialT=null,peerT=null,fails=0,connected=false;
+  window.JOIN=()=>{const n=($('#nm').value||'').trim().slice(0,24);if(!n)return;name=n;store.set('cg_name',n);connect();if(window.RELAYHELLO)RELAYHELLO()};
+  let dialTok=0,dialT=null,peerT=null,fails=0,connected=false,relayOn=false,relayT=null;
+  function startRelay(){if(relayOn||!rk||!window.crypto||!crypto.subtle)return;relayOn=true;
+    relayKeys(rk).then(({key,topic})=>{let cur=null;let pingT=null;
+      const rc={open:true,relay:true,send(x){if(!cur)return;seal(key,{dev,d:x}).then(b=>cur.publish(topic+'/h',b)).catch(()=>{})},close(){}};
+      const onMsg=async(t,buf)=>{let d;try{d=await unseal(key,buf)}catch(e){return}if(!d)return;
+        if(!(conn&&conn.open&&!conn.relay)){conn=rc;connected=true;dialTok++;clearTimeout(dialT);clearTimeout(peerT);status='Conectado ✅'}
+        if(d.t==='who'){hello();return}if(d.t==='welcome'){myName=d.name;draw()}else if(d.t==='view'){view=d.view;draw()}};
+      const hello=()=>{if(!name||(conn&&conn.open&&!conn.relay))return;rc.send({t:'hello',pid:dev,name})};window.RELAYHELLO=hello;
+      const mqs=MQ_BROKERS.map(url=>{const m=MQ(url,[topic+'/p/'+dev],onMsg,alive=>{if(alive&&(!cur||!cur.alive)){cur=m;hello()}else if(!alive&&cur===m){cur=mqs.find(x=>x.alive)||null;if(cur)hello()}});return m});
+      pingT=setInterval(()=>{if(conn===rc)rc.send({t:'ping'});else if(!(conn&&conn.open))hello()},15000);
+    }).catch(e=>console.error('relay',e))}
+  const armRelay=()=>{if(rk&&!relayOn){clearTimeout(relayT);relayT=setTimeout(()=>{if(!(conn&&conn.open))startRelay()},9000)}};armRelay();
   const help=()=>fails>=2?`<p class="muted" style="text-align:left;font-size:.95em">Si no conecta:<br>• Revisa que la pantalla (el notebook) tenga el juego abierto.<br>• Usa el mismo wifi de la casa y apaga la VPN si tienes.<br>• Prueba con los datos móviles en vez del wifi.<br>• O recarga esta página.</p><button class="b-gold big" style="width:100%" onclick="RETRY()">🔄 Reintentar ahora</button>`:'';
   function waiting(msg){status=msg;if(!view)shell(`<div class="card center" style="margin-top:20px"><p class="prompt">⏳</p><p>${esc(msg)}</p>${help()}</div>`);else draw()}
   window.RETRY=()=>{fails=0;try{peer&&peer.destroy()}catch(e){}peer=null;connect()};
@@ -3245,18 +3296,21 @@ function playerMain(code){
       me.on('disconnected',()=>{if(me!==peer)return;setTimeout(()=>{try{if(!me.destroyed)me.reconnect()}catch(x){}},1000)});
     } else if(peer.open)dial();
   }
+  let rtc=null;
+  const viaRelay=()=>conn&&conn.relay&&conn.open;
   function dial(){
     if(!peer||!peer.open){connect();return}
     const tok=++dialTok;clearTimeout(dialT);
-    try{conn&&conn.close()}catch(e){}
-    waiting(fails?'Buscando la pantalla… (intento '+(fails+1)+')':'Buscando la pantalla…');
-    const c=peer.connect(PREFIX+code,{reliable:true});conn=c;
+    try{rtc&&rtc.close()}catch(e){}
+    if(!viaRelay())waiting(fails?'Buscando la pantalla… (intento '+(fails+1)+')':'Buscando la pantalla…');
+    const c=peer.connect(PREFIX+code,{reliable:true});rtc=c;
     dialT=setTimeout(()=>{if(tok!==dialTok||c.open)return;fails++;try{c.close()}catch(e){}
+      if(viaRelay()){dialT=setTimeout(dial,30000);return}
       if(fails%3===0){try{peer.destroy()}catch(e){}peer=null;connect()}else dial()},10000);
-    c.on('open',()=>{if(tok!==dialTok)return;clearTimeout(dialT);fails=0;connected=true;status='Conectado ✅';c.send({t:'hello',pid:dev,name});draw()});
-    c.on('data',d=>{if(tok!==dialTok||!d)return;if(d.t==='welcome'){myName=d.name;draw()}else if(d.t==='view'){view=d.view;draw()}});
-    c.on('error',()=>{if(tok!==dialTok)return;fails++;clearTimeout(dialT);dialT=setTimeout(dial,2000)});
-    c.on('close',()=>{if(tok!==dialTok)return;connected=false;status='Reconectando…';draw();clearTimeout(dialT);dialT=setTimeout(dial,2000)});
+    c.on('open',()=>{if(tok!==dialTok)return;clearTimeout(dialT);fails=0;connected=true;conn=c;status='Conectado ✅';c.send({t:'hello',pid:dev,name});draw()});
+    c.on('data',d=>{if(tok!==dialTok||!d)return;if(d.t==='welcome'){myName=d.name;if(d.rk&&!rk){rk=d.rk;store.set('cg_rk_'+code,rk)}draw()}else if(d.t==='view'){view=d.view;draw()}});
+    c.on('error',()=>{if(tok!==dialTok)return;fails++;clearTimeout(dialT);dialT=setTimeout(dial,viaRelay()?30000:2000)});
+    c.on('close',()=>{if(tok!==dialTok)return;if(conn===c){connected=false;conn=null;status='Reconectando…';draw();armRelay();if(relayOn&&window.RELAYHELLO)RELAYHELLO()}clearTimeout(dialT);dialT=setTimeout(dial,2000)});
   }
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&name&&!(conn&&conn.open)){fails=0;dial()}});
   window.ANS=(key,val)=>{sent[key]=val;try{conn.send({t:'ans',key,val})}catch(e){}draw()};
