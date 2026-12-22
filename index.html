@@ -2470,10 +2470,15 @@ const joinURL=()=>location.origin+location.pathname+location.search+'#join='+S.c
 const waText=()=>'🎄 ¡Prepárate para el Gran Juego de Navidad del Comando Garra! Entra aquí y responde la entrevista: '+joinURL();
 
 /* ================= RELATOR (voz) y EFECTOS ================= */
-const VO={on:store.get('cg_vo',true),sfx:store.get('cg_sfx',true),voice:null,pending:0,mute:false};
+const VO={style:store.get('cg_style','ar'),on:store.get('cg_vo',true),sfx:store.get('cg_sfx',true),voice:null,pending:0,mute:false};
 const hasTTS='speechSynthesis' in window;
+const AR=()=>VO.style==='ar';
+const X=(ar,cl)=>AR()?ar:cl;
+const FL={ar:{open:['¡Mirá vos!','¡Uh, qué lindo!','¡Bárbaro!','¡Atención, atención!','¡Qué maravilla!'],steal:['¡Uy, uy, uy, qué jugada!','¡No te lo puedo creer!','¡Che, qué atrevimiento!','¡Qué viveza, por favor!','¡Se armó, se armó!'],turn:['¡Dale, que va!','¡A ver, a ver!','¡Atención, mi gente!','¡Vamos, que se viene lo mejor!','¡Arriba esos ánimos!'],win:['¡Golazo! ¡Golazo!','¡Fenómeno!','¡Espectacular, un aplauso!','¡Qué crack, por favor!'],lose:['¡Uh, qué lástima, che!','¡Casi, casi!','¡Tranquilo, la próxima sale!','¡Ay, por un pelito!'],chal:['¡Momento, momento!','¡Esto se pone bueno!','¡Que suenen los tambores!']},
+ cl:{open:['¡Qué buena!','¡Bacán!','¡Miren eso!','¡Atención!'],steal:['¡Pucha, qué jugada!','¡No lo puedo creer!','¡Qué atrevido!','¡Se armó!'],turn:['¡Vamos!','¡A ver, a ver!','¡Atención, familia!'],win:['¡Golazo!','¡Bacán, un aplauso!','¡Seco!'],lose:['¡Pucha, casi!','¡Por un pelito!','¡La próxima sale!'],chal:['¡Atención!','¡Esto se pone bueno!']}};
+const fl=k=>pick(FL[AR()?'ar':'cl'][k]);
 function pickVoice(){if(!hasTTS)return null;const vs=speechSynthesis.getVoices();const norm=l=>(l||'').replace('_','-').toLowerCase();
-  for(const l of ['es-cl','es-419','es-us','es-mx','es-ar','es-co','es-es']){const c=vs.filter(v=>norm(v.lang)===l);const v=c.find(v=>/natural|online|google|neural/i.test(v.name))||c[0];if(v)return v}
+  for(const l of (VO.style==='ar'?['es-ar','es-uy','es-419','es-us','es-mx','es-cl','es-co','es-es']:['es-cl','es-419','es-us','es-mx','es-ar','es-co','es-es'])){const c=vs.filter(v=>norm(v.lang)===l);const v=c.find(v=>/natural|online|google|neural/i.test(v.name))||c[0];if(v)return v}
   return vs.find(v=>/^es/i.test(v.lang))||null}
 if(hasTTS){VO.voice=pickVoice();speechSynthesis.onvoiceschanged=()=>{VO.voice=pickVoice()}}
 const clean=t=>String(t).replace(/\p{Extended_Pictographic}|️|‍/gu,'').replace(/#(\d+)/g,'número $1').replace(/_{2,}/g,'blanco').replace(/\s+/g,' ').trim();
@@ -2486,7 +2491,7 @@ function say(text,delay){
     const start=()=>{showSub(text);
       if(!VO.on||!hasTTS){setTimeout(fin,Math.min(9000,1200+text.length*55));return}
       const parts=text.match(/[^.!?]*[.!?]+|[^.!?]+$/g)||[text];let left=parts.length;
-      parts.forEach(pt=>{const u=new SpeechSynthesisUtterance(pt.trim());if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='es-CL';u.rate=1.05;u.pitch=1.02;u.onend=u.onerror=()=>{if(--left<=0)fin()};speechSynthesis.speak(u)});
+      parts.forEach(pt=>{const u=new SpeechSynthesisUtterance(pt.trim());if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='es-CL';u.rate=VO.style==='ar'?1.12:1.05;u.pitch=VO.style==='ar'?1.12:1.02;u.onend=u.onerror=()=>{if(--left<=0)fin()};speechSynthesis.speak(u)});
       setTimeout(fin,4000+text.length*120)};
     delay?setTimeout(start,delay):start();
   })).then(()=>{VO.pending--});
@@ -2537,26 +2542,26 @@ function narrASR(){
   const lines=[];
   fresh.forEach(l=>{
     if(/^Orden:/.test(l)){lines.push('¡Comienza el Gran Juego! El orden quedó así: '+l.replace('Orden: ','')+'.');lines.push('Primera vuelta, libre: en tu turno abres un regalo nuevo o robas uno ya abierto. Si abres uno y no te gusta, lo puedes cambiar. Un regalo robado '+R.max+' veces queda congelado.');return}
-    if(/abrió el/.test(l)){SFX.pop();lines.push('¡'+l+'!');return}
-    if(/le robó|cambió el|cambió su/.test(l)){SFX.whoosh();lines.push('¡'+l.replace(' (🔒 congelado)','')+'!'+(/congelado/.test(l)?' ¡Y ese regalo queda congelado!':''));return}
+    if(/abrió el/.test(l)){SFX.pop();lines.push(fl('open')+' ¡'+l+'!');return}
+    if(/le robó|cambió el|cambió su/.test(l)){SFX.whoosh();lines.push(fl('steal')+' ¡'+l.replace(' (🔒 congelado)','')+'!'+(/congelado/.test(l)?' ¡Y ese regalo queda congelado!':''));return}
     if(/ganó el desafío|perdió el desafío/.test(l))return;
     if(/Empieza la vuelta|¡Empieza la vuelta|vuelta 2 con desafíos/i.test(l)){SFX.chime();const r=R.round;lines.push(`¡Vuelta ${r}, con desafíos! Ahora, en el mismo orden, cada uno puede intentar quedarse con otro regalo, pero solo si gana un desafío. Si pierde, se queda con el suyo.`);return}
     if(/Fin/.test(l))return;
     lines.push(l);
   });
   const c=R.chal;
-  if(R.phase==='done'){SFX.fanfare();lines.push('¡Terminó el Gran Juego! Miren con qué regalo quedó cada uno. ¡Feliz Navidad, Comando Garra!')}
+  if(R.phase==='done'){SFX.fanfare();lines.push(X('¡Y se terminó el Gran Juego! ¡Qué nochecita, por favor! Miren con qué regalo quedó cada uno. ¡Feliz Navidad, Comando Garra! ¡Un aplauso para todos!','¡Terminó el Gran Juego! Miren con qué regalo quedó cada uno. ¡Feliz Navidad, Comando Garra!'))}
   else if(c){
-    if(c.stage==='pick')lines.push(`¡Desafío! ${N(c.thief)} quiere el regalo número ${c.gi+1}, que tiene ${N(c.victim)}. ¡Sorteemos el desafío!`);
-    else if(c.stage==='result'){if(c.pass){SFX.fanfare();lines.push(`¡${N(c.thief)} ganó el desafío y se lleva el regalo número ${c.gi+1}!`)}else{SFX.buzzer();lines.push(`¡Uy! ${N(c.thief)} no lo logró, y se queda con el suyo.`)}}
+    if(c.stage==='pick')lines.push(fl('chal')+` ¡Desafío! ${N(c.thief)} quiere el regalo número ${c.gi+1}, que tiene ${N(c.victim)}. ¡Sorteemos el desafío!`);
+    else if(c.stage==='result'){if(c.pass){SFX.fanfare();lines.push(fl('win')+` ¡${N(c.thief)} ganó el desafío y se lleva el regalo número ${c.gi+1}!`)}else{SFX.buzzer();lines.push(fl('lose')+` ${N(c.thief)} no lo logró, y se queda con el suyo.`)}}
     else if(c.game&&(c.stage==='ready'||c.stage==='vote'||c.stage==='write'||c.stage==='go')&&!c._told){c._told=1;lines.push(chalRules(c))}
   }
   else if(R.phase==='play'){
-    if(R.pending)lines.push(`${N(R.actor)}, ¿te lo quedas, o lo cambias por uno ya abierto?`);
-    else if(R.actor!==R.order[R.turnIdx])lines.push(`${N(R.actor)}, te robaron: abre un regalo nuevo o roba otro. No puedes recuperar el que te quitaron.`);
-    else lines.push(`Turno de ${N(R.actor)}: abre un regalo nuevo, o roba uno ya abierto.`);
+    if(R.pending)lines.push(X(`${N(R.actor)}, ¿te lo quedás, o lo cambiás por uno ya abierto?`,`${N(R.actor)}, ¿te lo quedas, o lo cambias por uno ya abierto?`));
+    else if(R.actor!==R.order[R.turnIdx])lines.push(X(`¡Pobre ${N(R.actor)}, te lo robaron! Abrí un regalo nuevo o robá otro. Eso sí, no podés recuperar el que te quitaron.`,`${N(R.actor)}, te robaron: abre un regalo nuevo o roba otro. No puedes recuperar el que te quitaron.`));
+    else lines.push(fl('turn')+' '+X(`Turno de ${N(R.actor)}: abrí un regalo nuevo, o robá uno ya abierto.`,`Turno de ${N(R.actor)}: abre un regalo nuevo, o roba uno ya abierto.`));
   }
-  else if(R.phase==='final')lines.push(`Turno de ${N(R.actor)}: ¿desafías a alguien por su regalo, o te quedas con el tuyo?`);
+  else if(R.phase==='final')lines.push(fl('turn')+' '+X(`Turno de ${N(R.actor)}: ¿desafiás a alguien por su regalo, o te quedás con el tuyo?`,`Turno de ${N(R.actor)}: ¿desafías a alguien por su regalo, o te quedas con el tuyo?`));
   lines.forEach(l=>say(l));
 }
 function narrGame(){
@@ -2588,7 +2593,7 @@ async function runDemo(){
   document.body.classList.add('demo');lastSig=null;render();narrate();
   const ppl=[['Abuela Tere','🤶',{nick:'La Reina',talent:'Hacer el mejor pan de pascua',food:'Pavo con puré',t1:'Fui reina de la primavera en mi colegio',t2:'Aprendí a manejar a los cincuenta',lie:'Me saqué una foto con el Papa'}],['Tío Pancho','🦌',{nick:'Panchito',talent:'Contar chistes fomes',food:'Cola de mono',t1:'Me perdí en el metro tres horas',t2:'Tengo una colección de llaveros',lie:'Corrí una maratón descalzo'}],['Benja','🦖',{nick:'Benjita',talent:'Dibujar dinosaurios',food:'Helado',t1:'Tengo un diente suelto',t2:'Me sé todos los planetas',lie:'Tengo un perro que habla'}],['JP','🎅',{nick:'El Jefe',talent:'Hacer asados perfectos',food:'Pan de pascua',t1:'Me caí a una piscina con terno',t2:'Sé tocar acordeón',lie:'Conocí a un futbolista en un ascensor'}]];
   try{
-    await dsay('¡Bienvenidos al Gran Juego del Comando Garra! Soy el relator, y les voy a mostrar cómo se juega.');
+    await dsay(X('¡Buenas, buenas, mi gente querida! ¡Bienvenidos al Gran Juego del Comando Garra! Soy el relator, y les voy a mostrar cómo se juega. ¡Prestá atención, eh!','¡Bienvenidos al Gran Juego del Comando Garra! Soy el relator, y les voy a mostrar cómo se juega.'));
     await dsay('Primero, cada invitado escanea el código QR de la tele con su celular. El celular le hace una entrevista: su apodo, su personaje, su talento oculto, su comida favorita, y en secreto, dos verdades y una mentira.');
     for(const [i,[n,e,d]] of ppl.entries()){const pid='demo'+i;S.players.push({pid,name:n});render();await DW(500);
       if(i<2){setProfile(pid,Object.assign({emoji:e},d));await DW(800);await idle();await DW(1500);A.spotClose();await DW(600)}
@@ -2678,6 +2683,7 @@ function topbar(){
   <span class="pill"><span class="dot ${on?'on':''}"></span>${on}/${S.players.length} celulares</span>
   ${DEMO.on?'<button class="b-red" onclick="A.endDemo()">⏹ Salir de la demo</button>':''}
   <button class="b-ghost" onclick="A.toggleVO()" title="Relator">${VO.on?'🔊':'🔇'} Relator</button>
+  <button class="b-ghost" onclick="A.toggleStyle()" title="Acento del relator">${VO.style==='ar'?'🇦🇷 Argentino':'🇨🇱 Chileno'}</button>
   <button class="b-ghost" onclick="A.toggleSFX()" title="Efectos de sonido">${VO.sfx?'🎵':'🚫'} Efectos</button>
   <button class="b-ghost" onclick="A.fs()" title="Pantalla completa">⛶</button></div>`;
 }
@@ -2713,7 +2719,7 @@ function showSpot(){if($('#modal').innerHTML||!spotQ.length)return;const pid=spo
   <div style="margin:10px 0">${av(pid,'6em')}</div><p class="huge">${esc(p.name)}</p>${p.nick?`<p class="prompt" style="font-size:1.6em">alias "<span style="color:var(--gold)">${esc(p.nick)}</span>"</p>`:''}
   ${p.talent?`<p style="font-size:1.3em">🌟 Talento oculto: <b>${esc(p.talent)}</b></p>`:''}${p.food?`<p style="font-size:1.3em">🍗 Su comida navideña favorita: <b>${esc(p.food)}</b></p>`:''}
   <button class="b-gold big" onclick="A.spotClose()">👏 ¡Un aplauso!</button></div></div>`;
-  SFX.applause(2.5);say(`Damas y caballeros, con ustedes: ${p.name}${p.nick?', alias '+p.nick:''}. ${p.talent?'Su talento oculto: '+p.talent+'.':''} ${p.food?'Su comida navideña favorita: '+p.food+'.':''} ¡Un aplauso!`);
+  SFX.applause(2.5);say(X('¡Señoras y señores, damas y caballeros! Con ustedes, directo desde la mesa del Comando Garra: ','Damas y caballeros, con ustedes: ')+`${p.name}${p.nick?', alias '+p.nick:''}. ${p.talent?'Su talento oculto: '+p.talent+'.':''} ${p.food?'Su comida navideña favorita: '+p.food+'.':''} ¡Un aplauso!`);
   clearTimeout(spotTimer);spotTimer=setTimeout(()=>{if($('#modal .spot'))A.spotClose()},15000)}
 const EMOJIS=['🎅','🤶','🦌','⛄','🎄','🌟','🐧','🐻','🦊','🐱','🐶','🐵','🦁','🐸','🦄','🐙','🦖','🤖','👽','🥳','😎','🤠','🧙','🦸'];
 
@@ -3011,7 +3017,8 @@ const A=window.A={
     setTimeout(()=>{$('#wres').innerHTML=`<div class="result">${esc(items[i][0])} ${esc(items[i][1])}</div>`;SFX.chime();say(items[i][1]+'.');
       $('#wbtns').innerHTML=modalFail?`<button class="b-ok big" onclick="A.closeModal(true)">✅ Superó la prueba</button><button class="b-red big" onclick="A.closeModal('fail')">❌ No la superó</button>`:`<button class="b-ok big" onclick="A.closeModal(true)">✅ ${modalAfter?'Cumplió, seguir':'Listo'}</button><button class="b-ghost" onclick="A.spin()">Girar de nuevo</button>`;},4300);
   },
-  toggleVO(){VO.on=!VO.on;store.set('cg_vo',VO.on);if(!VO.on)hush();else say('Hola, soy el relator del Comando Garra.');render()},
+  toggleStyle(){VO.style=VO.style==='ar'?'cl':'ar';store.set('cg_style',VO.style);VO.voice=pickVoice();hush();say(X('¡Hola, mi gente! Soy el relator del Comando Garra, che. ¡Que empiece la fiesta!','¡Hola, familia! Soy el relator del Comando Garra. ¡Que empiece la fiesta!'));render()},
+  toggleVO(){VO.on=!VO.on;store.set('cg_vo',VO.on);if(!VO.on)hush();else say(X('¡Hola, mi gente! Soy el relator del Comando Garra, che.','Hola, soy el relator del Comando Garra.'));render()},
   toggleSFX(){VO.sfx=!VO.sfx;store.set('cg_sfx',VO.sfx);if(VO.sfx)SFX.chime();render()},
   demo(){runDemo()}, endDemo(){endDemo()},
   copyLink(){const t=waText();const ok=()=>{const b=document.querySelector('button[onclick="A.copyLink()"]');if(b){b.textContent='✅ Copiado';setTimeout(()=>{b.textContent='🔗 Copiar link'},2000)}};
