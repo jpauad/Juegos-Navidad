@@ -3346,7 +3346,7 @@ function playerMain(code,rk){
   const app=$('#app');
   function shell(inner){app.innerHTML=`<div class="phone"><div class="row" style="justify-content:space-between"><b>🎄 Comando Garra</b><span class="status">${esc(myName?myName+' · ':'')}${esc(status)}</span></div>${inner}</div>`}
   function joinForm(){shell(`<div class="card center" style="margin-top:20px"><h2>¡Bienvenido a la cena!</h2><p>Sala <b style="color:var(--gold)">${esc(code)}</b></p><p>¿Cómo te llamas?</p><input id="nm" maxlength="24" value="${esc(name)}" style="width:100%;font-size:1.3em" placeholder="Tu nombre" onkeydown="if(event.key==='Enter')JOIN()"><p><button class="b-gold big" style="width:100%" onclick="JOIN()">Entrar 🎅</button></p>${name?'<p><button class="b-ghost" onclick="OTRO()">No soy '+esc(name)+': empezar de cero</button></p>':''}</div>`)}
-  function forget(){store.set('cg_name_'+SK,'');store.set('cg_prof_'+SK,{});name='';prof={};pstep=0;sent={};view=null;myName='';dev='d'+uid()+uid();store.set('cg_dev',dev)}
+  function forget(){store.set('cg_name_'+SK,'');store.set('cg_prof_'+SK,{});store.set('cg_bg_'+SK,null);document.body.style.backgroundImage='';name='';prof={};pstep=0;sent={};view=null;myName='';dev='d'+uid()+uid();store.set('cg_dev',dev)}
   window.OTRO=()=>{forget();joinForm()};
   function onReset(nrk){try{conn&&conn.close()}catch(e){}forget();if(nrk){store.set('cg_rk_'+code,nrk);history.replaceState(null,'','#join='+code+'.'+nrk)}shell('<div class="card center" style="margin-top:20px"><h2>🔄 La sala se reinició</h2><p>Un momento…</p></div>');setTimeout(()=>location.reload(),800)}
   window.JOIN=()=>{const n=($('#nm').value||'').trim().slice(0,24);if(!n)return;name=n;store.set('cg_name_'+SK,n);connect();if(window.RELAYHELLO)RELAYHELLO()};
@@ -3407,9 +3407,9 @@ function playerMain(code,rk){
   const STEPS=[
     {k:null,q:()=>`¡Hola ${esc(name)}! 🎅`,sub:'Bienvenido al Gran Juego del Comando Garra. Te vamos a hacer unas preguntas, y OJO: tus respuestas son parte del juego. 📺 La tele te va a presentar con tu apodo, talento y comida favorita. 🧠 Después habrá preguntas sobre ti con 5 alternativas (tu signo, dónde naciste, tus viajes raros…). 🕵️ Y tus 4 verdades y 1 mentira se usan en un desafío: la familia verá tus 5 frases mezcladas y tendrá que adivinar cuál es la mentira. Si no la descubren, ¡te puedes llevar un regalo! Contesta con ganas y que nadie mire.',btn:'¡Vamos!'},
     {k:'nick',q:()=>'¿Cómo te dicen?',sub:'Tu apodo o cómo te conoce la familia',ph:'Ej: El Tata, La Flaca, Campeón'},
-    {k:'emoji',q:()=>'Elige tu personaje',sub:'O sácate una selfie navideña 📸',custom:()=>`<div class="center">${EMO.map(e=>`<button class="emo ${prof.emoji===e?'sel':''}" onclick="PEMO('${e}')">${e}</button>`).join('')}</div>
-      <p class="center">${prof.photo?`<img src="${prof.photo}" class="av" style="width:90px;height:90px"><br><button class="b-ghost" onclick="PNOPHOTO()">Quitar foto</button>`:''}</p>
-      <label class="center" style="display:block"><span class="b-ghost" style="display:inline-block;padding:.7em 1.1em;border-radius:14px;border:2px solid var(--line);font-weight:700">📸 Selfie</span><input type="file" accept="image/*" capture="user" style="display:none" onchange="PPHOTO(this)"></label>`},
+    {k:'photo',need:1,q:()=>'📸 Sácate una selfie navideña',sub:'Es obligatoria: sale en la tele cuando te presenten, en los desafíos y de fondo en tu celular. ¡Pon tu mejor cara!',custom:()=>`<div class="center">${prof.photo?`<img src="${prof.photo}" style="width:180px;height:180px;border-radius:50%;object-fit:cover;border:5px solid var(--gold)"><br>`:'<p class="prompt" style="font-size:4em;margin:.1em">🤳</p>'}
+      <label style="display:inline-block;margin-top:10px"><span class="b-gold" style="display:inline-block;padding:.8em 1.4em;border-radius:14px;font-weight:800;font-size:1.15em;color:#1b1b1b">📸 ${prof.photo?'Sacar otra':'Tomar selfie'}</span><input type="file" accept="image/*" capture="user" style="display:none" onchange="PPHOTO(this)"></label>
+      ${PERR?'<p style="color:#ff8a80;font-weight:700">Primero sácate la selfie 😉</p>':''}</div>`},
     {k:'talent',q:()=>'¿Cuál es tu talento oculto? 🌟',sub:'Algo que haces muy bien (o muy mal, pero con ganas)',ph:'Ej: silbar villancicos, dormir en cualquier parte'},
     {k:'food',q:()=>'¿Tu comida favorita de Navidad? 🍗',sub:'',ph:'Ej: pan de pascua, pavo, cola de mono'},
     {k:'sign',q:()=>'¿Cuál es tu signo zodiacal? ✨',sub:'Ojo: después la familia tendrá que adivinarlo',custom:()=>`<div class="center">${SIGNOS.map(x=>`<button class="b-ghost" style="margin:3px;${prof.sign===x?'outline:3px solid var(--gold)':''}" onclick="PSET('sign','${x}')">${x}</button>`).join('')}</div>`},
@@ -3423,12 +3423,16 @@ function playerMain(code,rk){
     {k:'lie',q:()=>'😈 Ahora 1 MENTIRA creíble',sub:'Inventa algo que parezca tan real como tus verdades. Se va a mezclar con ellas: ¡a ver si los engañas!',ph:'Ej: conocí a un futbolista famoso en un ascensor',big:1},
     {k:null,q:()=>'¡Listo! 🎉',sub:'Toca enviar y mira la tele: te van a presentar.',btn:'Enviar 🎤',last:1}
   ];
+  let PERR=0;
   window.PEMO=e=>{prof.emoji=e;saveProf();draw()};
   window.PSET=(k,v)=>{prof[k]=v;saveProf();draw()};
   window.PNOPHOTO=()=>{prof.photo=null;saveProf();draw()};
   window.PPHOTO=inp=>{const f=inp.files&&inp.files[0];if(!f)return;const img=new Image();const url=URL.createObjectURL(f);
-    img.onload=()=>{const s=220,cv=document.createElement('canvas');cv.width=s;cv.height=s;const m=Math.min(img.width,img.height);cv.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);prof.photo=cv.toDataURL('image/jpeg',.72);URL.revokeObjectURL(url);saveProf();draw()};img.src=url};
+    img.onload=()=>{const s=220,cv=document.createElement('canvas');cv.width=s;cv.height=s;const m=Math.min(img.width,img.height);cv.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);prof.photo=cv.toDataURL('image/jpeg',.72);try{const b=document.createElement('canvas');const bw=Math.min(720,img.width),bh=Math.round(bw*img.height/img.width);b.width=bw;b.height=bh;b.getContext('2d').drawImage(img,0,0,bw,bh);store.set('cg_bg_'+SK,b.toDataURL('image/jpeg',.7))}catch(e){}URL.revokeObjectURL(url);PERR=0;saveProf();setBg();draw()};img.src=url};
+  function setBg(){const u=store.get('cg_bg_'+SK,null)||prof.photo;const el=document.body;if(u){el.style.backgroundImage=`linear-gradient(rgba(10,30,20,.62),rgba(10,30,20,.80)),url(${u})`;el.style.backgroundSize='cover';el.style.backgroundPosition='center';el.style.backgroundAttachment='fixed'}else{el.style.backgroundImage=''}}
+  setBg();
   window.PNEXT=d=>{const st=STEPS[pstep];const i=$('#pf');if(st.k&&i)prof[st.k]=i.value.trim();saveProf();
+    if(d>0&&st.need&&!prof[st.k]){PERR=1;draw();return}PERR=0;
     if(d>0&&st.last){try{conn.send({t:'ans',key:'profile',val:prof})}catch(e){}view={v:'wait',msg:'📺 ¡Mira la tele!'};draw();return}
     pstep=Math.max(0,Math.min(STEPS.length-1,pstep+d));draw();setTimeout(()=>{const n=$('#pf');n&&n.focus()},50)};
   function drawProfile(){const st=STEPS[pstep];
