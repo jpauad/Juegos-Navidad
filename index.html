@@ -2431,6 +2431,8 @@ const qs=new URLSearchParams(location.search);
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
 function peerOpts(){const ph=qs.get('ph');if(!ph)return {debug:1,config:ICE,pingInterval:4000};const [host,port]=ph.split(':');return {host,port:+port||9000,path:'/',secure:false,debug:1}}
 const PREFIX='cgarra26-';
+const SIGNOS=['♈ Aries','♉ Tauro','♊ Géminis','♋ Cáncer','♌ Leo','♍ Virgo','♎ Libra','♏ Escorpio','♐ Sagitario','♑ Capricornio','♒ Acuario','♓ Piscis'];
+const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 /* ===== Respaldo cifrado por MQTT sobre WebSocket (cuando WebRTC no abre) ===== */
 const MQ_BROKERS=(qs.get('mq')?[qs.get('mq')]:['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt']);
 const b64u={enc:a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
@@ -2507,7 +2509,7 @@ const vmap={};
     vc.mq=mq;vc.last=Date.now();vc.open=true;const d=env.d;if(!d)return;if(d.t!=='hello'&&!Object.values(conns).includes(vc)){vc.send({t:'who'});return}if(d.t==='ping')return;onData(vc,d)})});
   setInterval(()=>{let ch=false;for(const dev in vmap){const vc=vmap[dev];if(vc.open&&Date.now()-vc.last>45000){vc.open=false;for(const k in conns)if(conns[k]===vc){delete conns[k];ch=true}}}if(ch&&!DEMO.on)render()},10000);
 }catch(e){console.error('relay',e)}})();
-const waText=()=>'🎄 ¡Prepárate para el Gran Juego de Navidad del Comando Garra! Entra aquí y responde la entrevista: '+joinURL();
+const waText=()=>'🎄 ¡Prepárate para el Gran Juego de Navidad del Comando Garra! Entra aquí y responde la entrevista (tus respuestas son parte del juego, ¡que nadie mire!): '+joinURL();
 
 /* ================= RELATOR (voz) y EFECTOS ================= */
 const VO={style:store.get('cg_style','ar'),on:store.get('cg_vo',true),sfx:store.get('cg_sfx',true),voice:null,pending:0,mute:false};
@@ -2580,12 +2582,31 @@ const SFX={
 /* --- narración de estados --- */
 let lastSig=null,lastLog=0,lastTimerEnd=0,lastSecTick=0;
 const N=pid=>nm(pid);
+const NOPT=5;
+const KQ=[
+ {k:'sign',q:n=>`¿Cuál es el signo zodiacal de ${n}?`,pad:SIGNOS},
+ {k:'month',q:n=>`¿En qué mes nació ${n}?`,pad:MESES},
+ {k:'city',q:n=>`¿Dónde nació ${n}?`,pad:['Santiago','Valparaíso','Concepción','La Serena','Temuco','Antofagasta','Puerto Montt','Rancagua','Talca','Arica','Iquique','Punta Arenas','Buenos Aires','Lima']},
+ {k:'place',q:n=>`¿Cuál es el lugar más extraño que ha visitado ${n}?`,pad:['Un cementerio de autos','La Isla de Pascua','Un templo en la selva','El desierto de Atacama de noche','Una mina abandonada','Un pueblo fantasma','La Antártica','Un castillo embrujado','Una cueva con murciélagos']},
+ {k:'food',q:n=>`¿Cuál es la comida navideña favorita de ${n}?`,pad:['Pan de pascua','Pavo relleno','Cola de mono','Pierna de cerdo','Ensalada a la chilena','Galletas de jengibre','Pollo asado','Lasaña']},
+ {k:'talent',q:n=>`¿Cuál es el talento oculto de ${n}?`,pad:['Silbar villancicos','Dormir en cualquier parte','Imitar a los tíos','Bailar cueca','Hacer malabares','Cocinar sin receta','Recordar cumpleaños','Contar chistes malos']}];
+function kQuestion(pid){const TP=P(pid)||{};const pool=KQ.filter(x=>TP[x.k]&&String(TP[x.k]).trim());if(!pool.length)return null;const x=pick(pool);const ans=String(TP[x.k]).trim();
+  const norm=v=>String(v).trim().toLowerCase();const seen=new Set([norm(ans)]);const dec=[];
+  shuffle(S.players.filter(p=>p.pid!==pid).map(p=>p[x.k]).filter(Boolean)).concat(shuffle(x.pad.slice())).forEach(v=>{v=String(v).trim();if(dec.length<NOPT-1&&v&&!seen.has(norm(v))){seen.add(norm(v));dec.push(v)}});
+  const opts=shuffle([ans].concat(dec));return {q:x.q(nm(pid)),opts,ok:String(opts.indexOf(ans)+1),about:pid}}
+function stmtsOf(TP){const tr=[TP.t1,TP.t2,TP.t3,TP.t4].filter(x=>x&&String(x).trim());if(tr.length<2||!TP.lie)return null;
+  const arr=shuffle(tr.map(x=>[x,0]).concat([[TP.lie,1]]));return {stmts:arr.map(a=>a[0]),lie:String(arr.findIndex(a=>a[1])+1)}}
+const frasesTxt=st=>st.map((x,i)=>`Frase ${['uno','dos','tres','cuatro','cinco'][i]}: ${x}.`).join(' ');
+const nOpts=g=>g.stmts?g.stmts.length:NOPT;
+const optList=g=>g.stmts?g.stmts.map((x,i)=>({id:String(i+1),label:(i+1)+'. '+x})):Array.from({length:NOPT},(_,i)=>({id:String(i+1),label:'Frase '+(i+1)}));
+const validLie=(g,v)=>{const n=+v;return Number.isInteger(n)&&n>=1&&n<=nOpts(g)};
 function chalRules(c){const T=N(c.thief),V=N(c.victim);
   return {imita:`Imitación. ${T}, mira tu celular: tienes que imitar lo que te tocó, sin decir el nombre. Tienen sesenta segundos para adivinar.`,
   mimica:`Mímica. ${T}, actúa sin hablar ni hacer ruidos. La mesa tiene que adivinar dos palabras en sesenta segundos.`,
-  dos:c.stmts?`Dos verdades y una mentira. Escuchen las frases de ${T}. Frase uno: ${c.stmts[0]}. Frase dos: ${c.stmts[1]}. Frase tres: ${c.stmts[2]}. ¿Cuál es la mentira? Voten en el celular. ${T} gana si la mayoría no la descubre.`:`Dos verdades y una mentira. ${T}, cuéntanos tres cosas de tu vida: dos verdaderas y una mentira. Los demás votan en el celular cuál es la mentira.`,
+  dos:c.stmts?`Verdades y una mentira. Escuchen las frases de ${T}. ${frasesTxt(c.stmts)} Solo una es mentira. ¿Cuál es? Voten en el celular. ${T} gana si la mayoría no la descubre.`:`Verdades y una mentira. ${T}, cuéntanos cinco cosas de tu vida: cuatro verdaderas y una mentira. Los demás votan en el celular cuál es la mentira.`,
   absurdas:`Duelo de respuestas absurdas. ${T} y ${V}, completen la frase en su celular: ${c.prompt}. Después la mesa vota la más chistosa.`,
   quien:`Duelo. ¿Quién es más probable que ${c.prompt}? Voten entre ${T} y ${V}. ¡El más votado se lleva el regalo!`,
+  conoce:c.kq?`¿Cuánto conoces a ${N(c.kq.about)}? ${c.kq.q} ${c.kq.opts.map((o,i)=>'Alternativa '+'ABCDE'[i]+': '+o+'.').join(' ')} ${T}, responde en tu celular.`:'',
   ruleta:`Ruleta del castigo. ${T}, gira la ruleta y cumple el castigo. La mesa decide si lo hizo bien.`}[c.game]||''}
 function narrate(){
   const sig=JSON.stringify([S.screen,S.asr&&[S.asr.phase,S.asr.round,S.asr.actor,!!S.asr.pending,S.asr.chal&&[S.asr.chal.stage,S.asr.chal.game],S.asr.log&&S.asr.log.length],S.g&&[S.g.key,S.g.phase,S.g.prompt,S.g.imitator]]);
@@ -2627,7 +2648,7 @@ function narrGame(){
   const g=S.g||{};const sc=S.screen;
   if(sc==='quien'){if(g.phase==='ask')say('¿Quién es más probable que '+g.prompt+'?');else if(g.phase==='vote')say('¡Voten en su celular!');
     else if(g.phase==='reveal'){const c=countVotes(g);const max=Math.max(0,...Object.values(c));const top=Object.keys(c).filter(k=>c[k]===max&&max);SFX.drum(1.4);say(top.length?'¡El más votado es '+top.map(N).join(' y ')+'!':'Nadie votó.',1600).then(()=>{});setTimeout(()=>SFX.fanfare(),1500)}}
-  else if(sc==='dos'){if(g.phase==='vote')say(g.stmts?`Escuchen a ${N(g.teller)}. Frase uno: ${g.stmts[0]}. Frase dos: ${g.stmts[1]}. Frase tres: ${g.stmts[2]}. ¿Cuál es la mentira?`:`${N(g.teller)}, cuéntanos tres cosas de tu vida: dos verdades y una mentira.`);
+  else if(sc==='dos'){if(g.phase==='vote')say(g.stmts?`Escuchen a ${N(g.teller)}. ${frasesTxt(g.stmts)} ¿Cuál es la mentira?`:`${N(g.teller)}, cuéntanos cinco cosas de tu vida: cuatro verdades y una mentira.`);
     else if(g.phase==='reveal'){SFX.drum(1.4);say('¡La mentira era la frase '+g.lie+'!',1600);setTimeout(()=>SFX.fanfare(),1500)}}
   else if(sc==='imita'){if(g.phase==='ready')say(`${N(g.imitator)}, mira tu secreto. Los demás, ¡adivinen a quién imita!`);else if(g.phase==='acting')say('¡Tiempo corriendo!');
     else if(g.phase==='done'){if(g.guesser){SFX.fanfare();say(`¡Adivinó ${N(g.guesser)}! Era ${g.target}.`)}else{SFX.buzzer();say(`Nadie adivinó. Era ${g.target}.`)}}}
@@ -2653,7 +2674,7 @@ async function runDemo(){
   const ppl=[['Abuela Tere','🤶',{nick:'La Reina',talent:'Hacer el mejor pan de pascua',food:'Pavo con puré',t1:'Fui reina de la primavera en mi colegio',t2:'Aprendí a manejar a los cincuenta',lie:'Me saqué una foto con el Papa'}],['Tío Pancho','🦌',{nick:'Panchito',talent:'Contar chistes fomes',food:'Cola de mono',t1:'Me perdí en el metro tres horas',t2:'Tengo una colección de llaveros',lie:'Corrí una maratón descalzo'}],['Benja','🦖',{nick:'Benjita',talent:'Dibujar dinosaurios',food:'Helado',t1:'Tengo un diente suelto',t2:'Me sé todos los planetas',lie:'Tengo un perro que habla'}],['JP','🎅',{nick:'El Jefe',talent:'Hacer asados perfectos',food:'Pan de pascua',t1:'Me caí a una piscina con terno',t2:'Sé tocar acordeón',lie:'Conocí a un futbolista en un ascensor'}]];
   try{
     await dsay(X('¡Buenas, buenas, mi gente querida! ¡Bienvenidos al Gran Juego del Comando Garra! Soy el relator, y les voy a mostrar cómo se juega. ¡Prestá atención, eh!','¡Bienvenidos al Gran Juego del Comando Garra! Soy el relator, y les voy a mostrar cómo se juega.'));
-    await dsay('Primero, cada invitado escanea el código QR de la tele con su celular. El celular le hace una entrevista: su apodo, su personaje, su talento oculto, su comida favorita, y en secreto, dos verdades y una mentira.');
+    await dsay('Primero, cada invitado escanea el código QR de la tele con su celular. El celular le hace una entrevista: su apodo, su personaje, su talento oculto, su comida favorita, y en secreto, cuatro verdades y una mentira. Ojo, que esas respuestas después son parte del juego.');
     for(const [i,[n,e,d]] of ppl.entries()){const pid='demo'+i;S.players.push({pid,name:n});render();await DW(500);
       if(i<2){setProfile(pid,Object.assign({emoji:e},d));await DW(800);await idle();await DW(1500);A.spotClose();await DW(600)}
       else{Object.assign(P(pid),d,{emoji:e,reg:true});render()}}
@@ -2770,7 +2791,7 @@ function av(pid,size){const p=P(pid)||{};const sz=size||'1.3em';
   if(p.photo&&PHOTO_RE.test(p.photo))return `<img class="av" src="${p.photo}" style="width:${sz};height:${sz}" alt="">`;
   return `<span class="ave" style="font-size:${sz}">${esc(p.emoji||'🙂')}</span>`}
 function setProfile(pid,v){const p=P(pid);if(!p||!v||typeof v!=='object')return;const t=(x,n)=>String(x||'').trim().slice(0,n||70);
-  p.nick=t(v.nick,24);p.emoji=t(v.emoji,8)||'🙂';p.talent=t(v.talent);p.food=t(v.food);p.t1=t(v.t1,90);p.t2=t(v.t2,90);p.lie=t(v.lie,90);
+  p.nick=t(v.nick,24);p.emoji=t(v.emoji,8)||'🙂';p.talent=t(v.talent);p.food=t(v.food);p.t1=t(v.t1,90);p.t2=t(v.t2,90);p.t3=t(v.t3,90);p.t4=t(v.t4,90);p.lie=t(v.lie,90);p.sign=SIGNOS.includes(v.sign)?v.sign:'';p.month=MESES.includes(v.month)?v.month:'';p.city=t(v.city,40);p.place=t(v.place,70);
   if(typeof v.photo==='string'&&v.photo.length<150000&&PHOTO_RE.test(v.photo))p.photo=v.photo;else if(v.photo===null)p.photo=null;
   p.reg=true;save();spotQ.push(pid);showSpot();render()}
 const spotQ=[];let spotTimer=null;
@@ -2793,7 +2814,7 @@ SCREENS.lobby=()=>{
   const nreg=S.players.filter(p=>p.reg).length;
   return `<div class="grid" style="grid-template-columns:minmax(260px,340px) 1fr">
   <div class="card center">
-    <h2>📱 ¡Escanea y preséntate!</h2>
+    <h2>📱 ¡Escanea y preséntate!</h2><p class="muted" style="margin-top:-4px">Tus respuestas son parte del juego: la tele te presenta y tus 4 verdades y 1 mentira serán un desafío para robar regalos.</p>
     ${isFile?'<p class="muted">Abierta como archivo local: los celulares no pueden entrar. Usa el link publicado.</p>':`<div class="qr">${qr}</div><p>Sala</p><div class="code">${esc(S.code)}</div>
     <div class="row" style="justify-content:center;margin-top:8px"><a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(waText())}">💬 Compartir por WhatsApp</a><button class="b-ghost" onclick="A.copyLink()">🔗 Copiar link</button></div>`}
     <p class="status">${esc(peerState)}</p>
@@ -2809,7 +2830,7 @@ SCREENS.lobby=()=>{
   <div class="center" style="margin:22px 0"><button class="b-red big" style="font-size:1.6em;padding:.8em 1.6em" onclick="A.go('asr')">🎁 ¡Empezar el Gran Juego!</button><p class="muted">Amigo Secreto Robado en 3 vueltas, con desafíos de todos los juegos.</p><button class="b-ghost" onclick="A.demo()">🎬 Ver demo con relator</button></div>
   <details><summary>🎲 Juegos sueltos y puntos</summary>
   <div class="grid g3" style="margin-top:10px">
-   ${[['quien','🤔','¿Quién es más probable…?','Votan en secreto y se revela con nombres'],['ruleta','🎡','Ruleta del castigo','Penitencias para los que pierden'],['dos','🕵️','Dos verdades y una mentira','Descubran la mentira'],['imita','🎭','Imitaciones','Adivina a quién imita'],['absurdas','🤪','Respuestas absurdas','Completa la frase más chistosa'],['mimica','🙌','Mímica a la carrera','Equipos contra el reloj']].map(([k,e,t,d])=>`<button class="gamebtn" onclick="A.go('${k}')"><span class="e">${e}</span><span class="t">${t}</span><span class="d">${d}</span></button>`).join('')}
+   ${[['quien','🤔','¿Quién es más probable…?','Votan en secreto y se revela con nombres'],['ruleta','🎡','Ruleta del castigo','Penitencias para los que pierden'],['dos','🕵️','Verdades y una mentira','Descubran la mentira entre 5 frases'],['imita','🎭','Imitaciones','Adivina a quién imita'],['absurdas','🤪','Respuestas absurdas','Completa la frase más chistosa'],['mimica','🙌','Mímica a la carrera','Equipos contra el reloj']].map(([k,e,t,d])=>`<button class="gamebtn" onclick="A.go('${k}')"><span class="e">${e}</span><span class="t">${t}</span><span class="d">${d}</span></button>`).join('')}
   </div>
   <div class="card" style="margin-top:10px"><b>🏆 Puntos de los juegos sueltos</b>${pts.map(p=>`<div class="row" style="justify-content:space-between"><span>${esc(p.name)}</span><b>${S.points[p.pid]||0}</b></div>`).join('')}<button class="b-ghost" style="margin-top:8px" onclick="A.resetPts()">Reiniciar puntos</button></div>
   </details>
@@ -2845,13 +2866,13 @@ SCREENS.ruleta=()=>{
 SCREENS.dos=()=>{
   const g=S.g; let body=needPlayers(3);
   if(!body){
-    const opts=[1,2,3].map(n=>({id:String(n),label:'Frase '+n}));
+    const opts=optList(g);
     if(!g.teller) body=`<div class="card center"><p>¿Quién parte?</p>${playerOpts(S.players[0].pid,'dteller')}<button class="b-gold big" onclick="A.dStart($('#dteller').value)">Empezar</button></div>`;
     else{
       const voters=S.players.map(p=>p.pid).filter(p=>p!==g.teller); const counts=countVotes(g);
-      body=`<div class="card"><p class="huge">${av(g.teller,'1em')} ${esc(nm(g.teller))}</p>${g.stmts?g.stmts.map((x,i)=>`<div class="ansbox"><span class="num">${i+1}</span>${esc(x)}</div>`).join(''):'<p class="prompt" style="font-size:1.6em">dice 3 cosas de su vida, en orden: frase 1, 2 y 3.<br>Dos son verdad y una es mentira. 🕵️</p>'}
+      body=`<div class="card"><p class="huge">${av(g.teller,'1em')} ${esc(nm(g.teller))}</p>${g.stmts?g.stmts.map((x,i)=>`<div class="ansbox"><span class="num">${i+1}</span>${esc(x)}</div>`).join(''):'<p class="prompt" style="font-size:1.6em">dice 5 cosas de su vida, en orden: frase 1 a 5.<br>Cuatro son verdad y una es mentira. 🕵️</p>'}
       ${g.phase==='vote'?votedLine(g,voters)+`<div class="center"><p>¿Cuál era la mentira? ${g.lie?'<b>✅ Ya está marcada en secreto</b>':`<span class="muted">(${esc(nm(g.teller))} la marca en su celular, o aquí sin que nadie mire)</span>`}</p>
-        <div class="row" style="justify-content:center">${[1,2,3].map(n=>`<button class="b-ghost" onclick="A.dLie('${n}')">${g.lie===String(n)?'●':'○'} ${n}</button>`).join('')}</div>
+        <div class="row" style="justify-content:center">${optList(g).map(o=>o.id).map(n=>`<button class="b-ghost" onclick="A.dLie('${n}')">${g.lie===String(n)?'●':'○'} ${n}</button>`).join('')}</div>
         <p><button class="b-red big" ${g.lie?'':'disabled'} onclick="A.dReveal()">🥁 Revelar</button></p></div>`+manualTally(g,opts):''}
       ${g.phase==='reveal'?`<p class="huge" style="color:var(--gold)">¡La mentira era la ${esc(g.lie)}!</p>${tallyHtml(counts,opts,[g.lie])}
         <p class="center">${g.winners.length?'✅ Le achuntaron (+1): '+g.winners.map(p=>esc(nm(p))).join(', '):'¡Nadie le achuntó!'}${g.fooled?` · 🎉 ${esc(nm(g.teller))} engañó a la mayoría (+2)`:''}</p>
@@ -2859,7 +2880,7 @@ SCREENS.dos=()=>{
       </div>`;
     }
   }
-  return header('🕵️','Dos verdades y una mentira',['Por turno, una persona cuenta 3 cosas de su vida: dos verdaderas y una inventada.','Los demás votan en el celular cuál es la mentira.','Quien le achunta suma 1 punto. Si la mayoría se equivoca, el que contó suma 2.','Uno de los que se equivocaron va a la ruleta.'])+body;
+  return header('🕵️','Verdades y una mentira',['Por turno, la tele muestra 5 frases de una persona (de su entrevista): cuatro verdaderas y una inventada.','Los demás votan en el celular cuál es la mentira.','Quien le achunta suma 1 punto. Si la mayoría se equivoca, el que contó suma 2.','Uno de los que se equivocaron va a la ruleta.'])+body;
 };
 /* --- 5. Imitaciones --- */
 SCREENS.imita=()=>{
@@ -2929,7 +2950,7 @@ SCREENS.mimica=()=>{
 SCREENS.asr=()=>{
   const R=S.asr;
   const p1=R?R.peaje:false, nch=R&&R.nchal!=null?R.nchal:2, mx=(R&&R.max)||3;
-  const rules=['Se sortea el orden. Hay un regalo envuelto por persona, numerados.','<b>1ª vuelta (libre):</b> en tu turno <b>abres un regalo nuevo</b> o <b>robas uno ya abierto</b>'+(p1?' (pagando peaje: giras la ruleta y cumples el castigo 🎡).':'.'),'Si abres uno nuevo y no te gusta, puedes cambiarlo por uno ya abierto: el otro se queda con el que abriste.','Al que le robaron juega de inmediato: abre uno nuevo o roba otro. <b>No puede recuperar al tiro el que le acaban de quitar.</b>','Un regalo robado <b>'+mx+' veces</b> queda congelado 🔒 y ya no se mueve.','El turno termina cuando alguien abre un regalo nuevo (y decide si se lo queda o lo cambia).',nch?'<b>'+(nch===2?'2ª y 3ª vuelta':'2ª vuelta')+' (con desafío):</b> de nuevo en orden, cada uno puede intentar quedarse con un regalo no congelado. Para eso debe ganar un <b>desafío</b> que sale de la ruleta de juegos: imitación, mímica, dos verdades y una mentira, duelo de respuestas absurdas, duelo de ¿quién es más probable? o ruleta del castigo. Si gana, intercambian regalos; si pierde, se queda con el suyo.':'Cuando se abre el último regalo, termina el juego.','Cada decisión tiene tiempo: si se acaba, ¡a decidir ya!'];
+  const rules=['Se sortea el orden. Hay un regalo envuelto por persona, numerados.','<b>1ª vuelta (libre):</b> en tu turno <b>abres un regalo nuevo</b> o <b>robas uno ya abierto</b>'+(p1?' (pagando peaje: giras la ruleta y cumples el castigo 🎡).':'.'),'Si abres uno nuevo y no te gusta, puedes cambiarlo por uno ya abierto: el otro se queda con el que abriste.','Al que le robaron juega de inmediato: abre uno nuevo o roba otro. <b>No puede recuperar al tiro el que le acaban de quitar.</b>','Un regalo robado <b>'+mx+' veces</b> queda congelado 🔒 y ya no se mueve.','El turno termina cuando alguien abre un regalo nuevo (y decide si se lo queda o lo cambia).',nch?'<b>'+(nch===2?'2ª y 3ª vuelta':'2ª vuelta')+' (con desafío):</b> de nuevo en orden, cada uno puede intentar quedarse con un regalo no congelado. Para eso debe ganar un <b>desafío</b> que sale de la ruleta de juegos: imitación, mímica, verdades y una mentira (5 frases de la entrevista), duelo de respuestas absurdas, duelo de ¿quién es más probable? o ruleta del castigo. Si gana, intercambian regalos; si pierde, se queda con el suyo.':'Cuando se abre el último regalo, termina el juego.','Cada decisión tiene tiempo: si se acaba, ¡a decidir ya!'];
   if(!R||R.phase==='setup'){
     const sel=(R&&R.sel)||S.players.map(p=>p.pid);
     return header('🎁','El Gran Juego: Amigo Secreto Robado',null)+`<div class="grid g2"><div class="card"><h2>Reglas</h2><ol class="rules">${rules.map(r=>'<li>'+r+'</li>').join('')}</ol></div>
@@ -2981,7 +3002,7 @@ SCREENS.asr=()=>{
    <div class="row" style="margin-top:8px"><button class="b-ghost" onclick="A.asrUndo()" ${S.asrHist.length?'':'disabled'}>↩️ Deshacer</button><button class="b-ghost" onclick="A.asrReset()">🗑️ Empezar de nuevo</button></div></div>`;
   return header('🎁','El Gran Juego',null)+head+grid+order;
 };
-const CH_GAMES=[['imita','🎭','Imitación','Imita lo que te toca en secreto: deben adivinar en 60 segundos'],['mimica','🙌','Mímica','Te tienen que adivinar 2 palabras en 60 segundos'],['dos','🕵️','Dos verdades y una mentira','La mayoría NO debe descubrir tu mentira'],['absurdas','🤪','Duelo de respuestas absurdas','Tú contra el dueño: la mesa vota la más chistosa'],['quien','🤔','Duelo ¿Quién es más probable…?','Tú contra el dueño: el más votado se lleva el regalo'],['ruleta','🎡','Ruleta del castigo','Cumple el castigo y la mesa juzga']];
+const CH_GAMES=[['conoce','🧠','¿Cuánto conoces a…?','Responde una pregunta sobre el dueño del regalo: 5 alternativas, solo una es correcta'],['imita','🎭','Imitación','Imita lo que te toca en secreto: deben adivinar en 60 segundos'],['mimica','🙌','Mímica','Te tienen que adivinar 2 palabras en 60 segundos'],['dos','🕵️','Verdades y una mentira','Entre tus 5 frases, la mayoría NO debe descubrir tu mentira'],['absurdas','🤪','Duelo de respuestas absurdas','Tú contra el dueño: la mesa vota la más chistosa'],['quien','🤔','Duelo ¿Quién es más probable…?','Tú contra el dueño: el más votado se lleva el regalo'],['ruleta','🎡','Ruleta del castigo','Cumple el castigo y la mesa juzga']];
 const chInfo=k=>CH_GAMES.find(g=>g[0]===k)||CH_GAMES[0];
 function chalPanel(R){
   const c=R.chal, T=c.thief, V=c.victim, g=R.gifts[c.gi];
@@ -3005,9 +3026,9 @@ function chalPanel(R){
   }
   else if(c.game==='dos'){
     const voters=S.players.map(p=>p.pid).filter(p=>p!==T);
-    const opts=c.stmts?c.stmts.map((s,i)=>({id:String(i+1),label:(i+1)+'. '+s})):[1,2,3].map(n=>({id:String(n),label:'Frase '+n}));
-    body=(c.stmts?c.stmts.map((s,i)=>`<div class="ansbox"><span class="num">${i+1}</span>${esc(s)}</div>`).join(''):`<p class="prompt" style="font-size:1.4em">${esc(nm(T))} dice 3 cosas de su vida en voz alta (frase 1, 2 y 3). Dos verdaderas y una mentira.</p>
-      <p>Mentira: ${c.lie?'<b>✅ marcada en secreto</b>':'<span class="muted">la marca en su celular o aquí sin que nadie mire</span>'}</p><div class="row" style="justify-content:center">${[1,2,3].map(n=>`<button class="b-ghost" onclick="A.chalLie('${n}')">${c.lie===String(n)?'●':'○'} ${n}</button>`).join('')}</div>`)
+    const opts=optList(c);
+    body=(c.stmts?c.stmts.map((s,i)=>`<div class="ansbox"><span class="num">${i+1}</span>${esc(s)}</div>`).join(''):`<p class="prompt" style="font-size:1.4em">${esc(nm(T))} dice 5 cosas de su vida en voz alta (frase 1 a 5). Cuatro verdaderas y una mentira.</p>
+      <p>Mentira: ${c.lie?'<b>✅ marcada en secreto</b>':'<span class="muted">la marca en su celular o aquí sin que nadie mire</span>'}</p><div class="row" style="justify-content:center">${optList(c).map(o=>o.id).map(n=>`<button class="b-ghost" onclick="A.chalLie('${n}')">${c.lie===String(n)?'●':'○'} ${n}</button>`).join('')}</div>`)
       +`<p class="muted">¿Cuál es la mentira? Voten en el celular.</p>`+votedLine(c,voters)+manualTally(c,opts)+`<p><button class="b-red big" ${c.lie?'':'disabled'} onclick="A.chalDosReveal()">🥁 Revelar</button></p>`;
   }
   else if(c.game==='absurdas'){
@@ -3015,6 +3036,11 @@ function chalPanel(R){
     if(c.stage==='write') body=`<p class="prompt" style="font-size:1.6em">${fill}</p><p>${[T,V].map(p=>`${esc(nm(p))}: ${c.texts[p]?'✅ lista':online(p)?'✍️ escribiendo en el celular…':'<input id="cht_'+p+'" placeholder="Respuesta de '+esc(nm(p))+'" maxlength="80"><button onclick="A.chalManText(\''+p+'\')">OK</button>'}`).join('<br>')}</p>
       <button class="b-gold big" ${c.texts[T]&&c.texts[V]?'':'disabled'} onclick="A.chalAbsVote()">📜 Mostrar y votar</button>`;
     else body=`<p class="prompt" style="font-size:1.6em">${fill}</p>${c.order.map((p,i)=>`<div class="ansbox"><span class="num">${'AB'[i]}</span>${esc(c.texts[p])}</div>`).join('')}`+votedLine(c,S.players.map(p=>p.pid).filter(p=>p!==T&&p!==V))+manualTally(c,c.order.map((p,i)=>({id:p,label:'Respuesta '+'AB'[i]})))+`<p><button class="b-red big" onclick="A.chalDuelReveal()">🥁 Revelar</button></p>`;
+  }
+  else if(c.game==='conoce'&&c.kq){
+    body=`<p class="prompt" style="font-size:1.6em">${esc(c.kq.q)}</p>${c.kq.opts.map((o,i)=>`<div class="ansbox" style="cursor:pointer;${c.kans===String(i+1)?'outline:3px solid var(--gold)':''}" onclick="A.chalKAns('${i+1}')"><span class="num">${'ABCDE'[i]}</span>${esc(o)}</div>`).join('')}
+      <p>${c.kans?'<b>✅ '+esc(nm(T))+' ya eligió la '+'ABCDE'[+c.kans-1]+'</b>':(online(T)?'📱 '+esc(nm(T))+' responde en su celular (o toca aquí la alternativa que diga en voz alta)':'Toca la alternativa que diga '+esc(nm(T))+' en voz alta')}</p>
+      <p><button class="b-red big" ${c.kans?'':'disabled'} onclick="A.chalKReveal()">🥁 Revelar</button></p>`;
   }
   else if(c.game==='quien'){
     body=`<p class="muted">¿Quién es más probable que…</p><p class="prompt">${esc(c.prompt)}?</p><p>Voten entre ${esc(nm(T))} y ${esc(nm(V))}. <b>¡El más votado se lleva el regalo!</b></p>`+votedLine(c,S.players.map(p=>p.pid).filter(p=>p!==T&&p!==V))+manualTally(c,[T,V].map(p=>({id:p,label:nm(p)})))+`<p><button class="b-red big" onclick="A.chalDuelReveal()">🥁 Revelar</button></p>`;
@@ -3089,10 +3115,10 @@ const A=window.A={
   interview(pid){const p=P(pid)||{};const f=(id,l,v,ph)=>`<label style="display:block;text-align:left;margin:6px 0">${l}<input id="iv_${id}" value="${esc(v||'')}" placeholder="${ph||''}" style="width:100%"></label>`;
     $('#modal').innerHTML=`<div class="modal"><div class="box"><h2>📝 Entrevista a ${esc(p.name)}</h2>
     <p>Emoji: ${EMOJIS.map(e=>`<button class="b-ghost iv-e" style="padding:.2em .35em;font-size:1.4em;${(p.emoji||'🙂')===e?'background:var(--gold)':''}" onclick="document.querySelectorAll('.iv-e').forEach(b=>b.style.background='');this.style.background='var(--gold)';window._ive='${e}'">${e}</button>`).join('')}</p>
-    ${f('nick','¿Cómo te dicen?',p.nick)}${f('talent','Talento oculto',p.talent)}${f('food','Comida navideña favorita',p.food)}${f('t1','Verdad 1 (algo que pocos saben)',p.t1)}${f('t2','Verdad 2',p.t2)}${f('lie','Una mentira creíble',p.lie)}
-    <p class="muted">Las verdades y la mentira se usan en "Dos verdades y una mentira". ¡Que no mire nadie!</p>
+    ${f('nick','¿Cómo te dicen?',p.nick)}${f('talent','Talento oculto',p.talent)}${f('food','Comida navideña favorita',p.food)}${[['sign','Signo zodiacal',SIGNOS],['month','Mes en que nació',MESES]].map(([id,l,arr])=>`<label style="display:block;text-align:left;margin:6px 0">${l}<select id="iv_${id}" style="width:100%"><option value="">—</option>${arr.map(x=>`<option ${p[id]===x?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}${f('city','¿Dónde naciste?',p.city)}${f('place','Lugar más extraño que ha visitado',p.place)}${f('t1','Verdad 1 (algo que pocos saben)',p.t1)}${f('t2','Verdad 2',p.t2)}${f('t3','Verdad 3',p.t3)}${f('t4','Verdad 4',p.t4)}${f('lie','Una mentira creíble',p.lie)}
+    <p class="muted">Las 4 verdades y la mentira se mezclan en el desafío "Verdades y una mentira": la familia vota cuál es la mentira entre 5 frases. ¡Que no mire nadie!</p>
     <p><button class="b-gold big" onclick="A.ivSave('${pid}')">🎤 Guardar y presentar</button> <button class="b-ghost" onclick="A.closeModal(false)">Cancelar</button></p></div></div>`;window._ive=p.emoji||'🙂'},
-  ivSave(pid){const g=id=>($('#iv_'+id)||{}).value||'';const v={nick:g('nick'),talent:g('talent'),food:g('food'),t1:g('t1'),t2:g('t2'),lie:g('lie'),emoji:window._ive};$('#modal').innerHTML='';setProfile(pid,v)},
+  ivSave(pid){const g=id=>($('#iv_'+id)||{}).value||'';const v={nick:g('nick'),talent:g('talent'),food:g('food'),t1:g('t1'),t2:g('t2'),t3:g('t3'),t4:g('t4'),city:g('city'),place:g('place'),sign:g('sign'),month:g('month'),lie:g('lie'),emoji:window._ive};$('#modal').innerHTML='';setProfile(pid,v)},
   closeModal(ok){$('#modal').innerHTML='';setTimeout(showSpot,300);const f=modalAfter,fl=modalFail;modalAfter=null;modalFail=null;if(ok==='fail'){if(fl)fl()}else if(ok&&f)f()},
   saveCast(){const l=$('#cast').value.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(\S+)\s+(.+)$/);return m?[m[1],m[2]]:['🎁',s]});if(l.length>=2){S.castigos=l;save();render()}},
   resetCast(){S.castigos=CASTIGOS_DEF;save();render()},
@@ -3102,8 +3128,8 @@ const A=window.A={
   qReveal(){S.g.phase='reveal';waitAll('¡Resultados en la pantalla! 📺');save();render()},
   /* dos verdades */
   dStart(pid){S.g={teller:pid,key:uid(),phase:'vote',answers:{},manual:{},lie:null};const TP=P(pid)||{};
-    if(TP.t1&&TP.t2&&TP.lie){const arr=shuffle([[TP.t1,0],[TP.t2,0],[TP.lie,1]]);S.g.stmts=arr.map(a=>a[0]);S.g.lie=String(arr.findIndex(a=>a[1])+1)}
-    const opts=S.g.stmts?S.g.stmts.map((x,i)=>({id:String(i+1),label:(i+1)+'. '+x})):[1,2,3].map(n=>({id:String(n),label:'Frase '+n}));
+    {const so=stmtsOf(TP);if(so){S.g.stmts=so.stmts;S.g.lie=so.lie}}
+    const opts=optList(S.g);
     broadcast({v:'vote',key:S.g.key,prompt:'¿Cuál es la mentira de '+nm(pid)+'?',options:opts},[pid]);
     sendView(pid,{v:'vote',key:S.g.key+'L',prompt:'🤫 Secreto: ¿cuál de tus frases es la mentira?',options:opts});save();render()},
   dLie(n){S.g.lie=n;save();render()},
@@ -3196,7 +3222,7 @@ const A=window.A={
   asrReset(){if(!confirm('¿Borrar el amigo secreto y empezar de nuevo?'))return;S.asr={phase:'setup',sel:S.asr&&S.asr.sel};S.asrHist=[];save();render()},
   /* desafíos */
   chalRandom(){const c=S.asr.chal;if(!c||c.stage!=='pick'||c.spinning)return;c.spinning=1;
-    const items=CH_GAMES.map(x=>[x[1],x[2]]),labels=['Imitación','Mímica','2 verdades','Absurdas','¿Quién?','Ruleta'].slice(0,items.length),n=items.length,seg=360/n,i=Math.floor(Math.random()*n);
+    const items=CH_GAMES.map(x=>[x[1],x[2]]),labels=['¿Conoces?','Imitación','Mímica','¿Mentira?','Absurdas','¿Quién?','Ruleta'].slice(0,items.length),n=items.length,seg=360/n,i=Math.floor(Math.random()*n);
     $('#modal').innerHTML=`<div class="modal"><div class="box"><h2>🎡 ¡Sorteo del desafío!</h2><p class="huge" style="font-size:2em">${esc(nm(c.thief))} vs ${esc(nm(c.victim))}</p>
       <div class="wheelwrap"><div class="pointer"></div>${wheelSVG(items,labels)}</div><div id="wres"></div></div></div>`;
     const target=360-((i+.5)*seg)+(Math.random()-.5)*seg*.6;wheelRot=wheelRot-(((wheelRot%360)+360)%360)+360*6+target;
@@ -3206,13 +3232,17 @@ const A=window.A={
   chalSet(game){const R=S.asr,c=R.chal;if(!c)return;c.game=game;c.key=uid();c.answers={};c.manual={};const T=c.thief,V=c.victim,TP=P(T)||{};
     const others=[T,V];
     if(game==='ruleta'){c.stage='go';save();render();A.chalWheel();return}
+    if(game==='conoce'){const reg=S.players.filter(p=>p.pid!==T);c.kq=kQuestion(V)||kQuestion((pick(reg.filter(p=>p.reg))||{}).pid);
+      if(!c.kq){A.chalSet(pick(['imita','mimica','quien','ruleta']));return}
+      c.stage='vote';c.answers={};const opts=c.kq.opts.map((o,i)=>({id:String(i+1),label:'ABCDE'[i]+'. '+o}));
+      sendView(T,{v:'vote',key:c.key,prompt:'🧠 '+c.kq.q,options:opts});broadcast({v:'wait',msg:'🧠 '+nm(T)+' está respondiendo: '+c.kq.q},[T])}
     if(game==='imita'){c.stage='ready';const pool=S.players.filter(p=>p.pid!==T).map(p=>p.nick?p.name+' ('+p.nick+')':p.name);c.target=Math.random()<.5&&pool.length?pick(pool):pick(IMITA_PERSONAJES);
       sendView(T,{v:'secret',title:'🤫 Desafío: imita a',text:c.target,note:'Actúa y habla como esa persona o personaje, ¡sin decir el nombre! Tienen 60 segundos para adivinar.'});
       broadcast({v:'wait',msg:'🎭 ¡Adivina a quién imita '+nm(T)+'!'},[T])}
     if(game==='mimica'){c.stage='ready';c.got=0;broadcast({v:'wait',msg:'🙌 Mímica de '+nm(T)+': ¡adivinen 2 palabras!'},[T]);sendView(T,{v:'wait',msg:'🙌 Prepárate: la palabra aparece aquí cuando empiece'})}
     if(game==='dos'){c.stage='vote';c.lie=null;c.stmts=null;
-      if(TP.t1&&TP.t2&&TP.lie){const arr=shuffle([[TP.t1,0],[TP.t2,0],[TP.lie,1]]);c.stmts=arr.map(a=>a[0]);c.lie=String(arr.findIndex(a=>a[1])+1)}
-      const opts=c.stmts?c.stmts.map((s,i)=>({id:String(i+1),label:(i+1)+'. '+s})):[1,2,3].map(n=>({id:String(n),label:'Frase '+n}));
+      {const so=stmtsOf(TP);if(so){c.stmts=so.stmts;c.lie=so.lie}}
+      const opts=optList(c);
       broadcast({v:'vote',key:c.key,prompt:'¿Cuál es la mentira de '+nm(T)+'?',options:opts},[T]);
       if(!c.stmts)sendView(T,{v:'vote',key:c.key+'L',prompt:'🤫 Secreto: ¿cuál de tus frases es la mentira?',options:opts});else sendView(T,{v:'wait',msg:'🤫 Pon cara de póker…'})}
     if(game==='absurdas'){c.stage='write';c.texts={};c.prompt=pick(P_ABSURDAS);broadcast({v:'wait',msg:'🤪 Duelo: '+nm(T)+' vs '+nm(V)+' están escribiendo…'},others);
@@ -3228,6 +3258,8 @@ const A=window.A={
   chalGot(){const c=S.asr.chal;if(!c||c.stage!=='go')return;c.got=(c.got||0)+1;if(c.got>=2){A.chalEnd(true);return}A.chalWord();save();render()},
   chalSkip(){const c=S.asr.chal;if(!c||c.stage!=='go')return;A.chalWord();save();render()},
   chalLie(n){S.asr.chal.lie=n;save();render()},
+  chalKAns(n){const c=S.asr.chal;if(c&&c.game==='conoce'&&c.stage==='vote'){c.kans=n;save();render()}},
+  chalKReveal(){const c=S.asr.chal;if(!c||!c.kans)return;const ok=c.kans===c.kq.ok;c.note='La respuesta correcta era la '+'ABCDE'[+c.kq.ok-1]+': '+esc(c.kq.opts[+c.kq.ok-1])+'.';SFX.drum(1.3);say('La respuesta correcta era: '+c.kq.opts[+c.kq.ok-1]+'.');setTimeout(()=>A.chalEnd(ok),1400)},
   chalManText(p){const i=$('#cht_'+p);const t=(i&&i.value||'').trim().slice(0,80);if(t){S.asr.chal.texts[p]=t;save();render()}},
   chalAbsVote(){const c=S.asr.chal;c.stage='vote';c.order=shuffle([c.thief,c.victim]);c.vkey=uid();
     broadcast({v:'vote',key:c.vkey,prompt:'¿Cuál es la más chistosa?',options:c.order.map((p,i)=>({id:p,label:'AB'[i]+'. '+c.texts[p]}))},[c.thief,c.victim]);
@@ -3248,13 +3280,14 @@ function onAnswer(pid,key,val){
   if(key==='profile'){setProfile(pid,val);sendView(pid,globalView);return}
   const R=S.asr,c=R&&R.chal;
   if(S.screen==='asr'&&c){
-    if(key===c.key+'L'&&pid===c.thief&&c.game==='dos'){if(['1','2','3'].includes(String(val))){c.lie=String(val);save();render()}return}
+    if(key===c.key+'L'&&pid===c.thief&&c.game==='dos'){if(validLie(c,val)){c.lie=String(val);save();render()}return}
     if(c.game==='mimica'&&c.stage==='go'&&key===c.key&&pid===c.thief){val==='ok'?A.chalGot():A.chalSkip();return}
     if(c.game==='absurdas'&&c.stage==='write'&&key===c.key&&(pid===c.thief||pid===c.victim)){const t=String(val||'').trim().slice(0,80);if(t){c.texts[pid]=t;save();render()}return}
+    if(c.game==='conoce'&&c.stage==='vote'&&key===c.key){if(pid===c.thief&&validLie({stmts:c.kq.opts},val)){c.kans=String(val);save();render()}return}
     if(c.stage==='vote'&&(key===c.key||key===c.vkey)&&pid!==c.thief&&(c.game==='dos'||pid!==c.victim)){c.answers[pid]=String(val);save();render()}
     return}
   const g=S.g;
-  if(g.key&&key===g.key+'L'&&S.screen==='dos'){if(['1','2','3'].includes(String(val)))g.lie=String(val);save();render();return}
+  if(g.key&&key===g.key+'L'&&S.screen==='dos'){if(validLie(g,val))g.lie=String(val);save();render();return}
   if(S.screen==='mimica'&&g.phase==='playing'&&key===g.key&&pid===g.actor){val==='ok'?A.mGot():A.mSkip();return}
   if(S.screen==='absurdas'&&g.phase==='write'&&key===g.key){const t=String(val||'').trim().slice(0,80);if(t){g.texts[pid]=t;save();render()}return}
   if(S.screen==='absurdas'&&g.phase==='vote'&&key===g.vkey){if(val!==pid&&g.order.includes(val)){g.answers[pid]=val;save();render()}return}
@@ -3330,19 +3363,26 @@ function playerMain(code,rk){
   const saveProf=()=>{const c=Object.assign({},prof);try{store.set('cg_prof',c)}catch(e){}};
   const field=(k,ph,big)=>big?`<textarea id="pf" maxlength="90" placeholder="${ph}">${esc(prof[k]||'')}</textarea>`:`<input id="pf" maxlength="60" style="width:100%;font-size:1.2em" value="${esc(prof[k]||'')}" placeholder="${ph}">`;
   const STEPS=[
-    {k:null,q:()=>`¡Hola ${esc(name)}! 🎅`,sub:'Bienvenido a la cena del Comando Garra. Te vamos a hacer unas preguntitas para presentarte en la tele. 📺',btn:'¡Vamos!'},
+    {k:null,q:()=>`¡Hola ${esc(name)}! 🎅`,sub:'Bienvenido al Gran Juego del Comando Garra. Te vamos a hacer unas preguntas, y OJO: tus respuestas son parte del juego. 📺 La tele te va a presentar con tu apodo, talento y comida favorita. 🧠 Después habrá preguntas sobre ti con 5 alternativas (tu signo, dónde naciste, tus viajes raros…). 🕵️ Y tus 4 verdades y 1 mentira se usan en un desafío: la familia verá tus 5 frases mezcladas y tendrá que adivinar cuál es la mentira. Si no la descubren, ¡te puedes llevar un regalo! Contesta con ganas y que nadie mire.',btn:'¡Vamos!'},
     {k:'nick',q:()=>'¿Cómo te dicen?',sub:'Tu apodo o cómo te conoce la familia',ph:'Ej: El Tata, La Flaca, Campeón'},
     {k:'emoji',q:()=>'Elige tu personaje',sub:'O sácate una selfie navideña 📸',custom:()=>`<div class="center">${EMO.map(e=>`<button class="emo ${prof.emoji===e?'sel':''}" onclick="PEMO('${e}')">${e}</button>`).join('')}</div>
       <p class="center">${prof.photo?`<img src="${prof.photo}" class="av" style="width:90px;height:90px"><br><button class="b-ghost" onclick="PNOPHOTO()">Quitar foto</button>`:''}</p>
       <label class="center" style="display:block"><span class="b-ghost" style="display:inline-block;padding:.7em 1.1em;border-radius:14px;border:2px solid var(--line);font-weight:700">📸 Selfie</span><input type="file" accept="image/*" capture="user" style="display:none" onchange="PPHOTO(this)"></label>`},
     {k:'talent',q:()=>'¿Cuál es tu talento oculto? 🌟',sub:'Algo que haces muy bien (o muy mal, pero con ganas)',ph:'Ej: silbar villancicos, dormir en cualquier parte'},
     {k:'food',q:()=>'¿Tu comida favorita de Navidad? 🍗',sub:'',ph:'Ej: pan de pascua, pavo, cola de mono'},
-    {k:'t1',q:()=>'🤫 Juego secreto: escribe una VERDAD sobre ti',sub:'Algo real que pocos sepan. Nadie verá esto todavía.',ph:'Ej: una vez me caí a una piscina con ropa',big:1},
-    {k:'t2',q:()=>'🤫 Otra VERDAD sobre ti',sub:'Otra cosa real y sorprendente',ph:'Ej: sé tocar el acordeón',big:1},
-    {k:'lie',q:()=>'😈 Ahora una MENTIRA creíble',sub:'Inventa algo que parezca verdad. ¡A ver si los engañas!',ph:'Ej: conocí a un futbolista famoso en un ascensor',big:1},
+    {k:'sign',q:()=>'¿Cuál es tu signo zodiacal? ✨',sub:'Ojo: después la familia tendrá que adivinarlo',custom:()=>`<div class="center">${SIGNOS.map(x=>`<button class="b-ghost" style="margin:3px;${prof.sign===x?'outline:3px solid var(--gold)':''}" onclick="PSET('sign','${x}')">${x}</button>`).join('')}</div>`},
+    {k:'month',q:()=>'¿En qué mes naciste? 🎂',sub:'',custom:()=>`<div class="center">${MESES.map(x=>`<button class="b-ghost" style="margin:3px;${prof.month===x?'outline:3px solid var(--gold)':''}" onclick="PSET('month','${x}')">${x}</button>`).join('')}</div>`},
+    {k:'city',q:()=>'¿Dónde naciste? 📍',sub:'Ciudad o pueblo',ph:'Ej: Valparaíso'},
+    {k:'place',q:()=>'¿Cuál es el lugar más extraño que has visitado? 🗺️',sub:'Un viaje raro, un lugar insólito…',ph:'Ej: un pueblo fantasma en el norte',big:1},
+    {k:'t1',q:()=>'🤫 Verdad 1 de 4: algo REAL sobre ti',sub:'Algo verdadero que pocos sepan. Nadie lo verá hasta el desafío.',ph:'Ej: una vez me caí a una piscina con ropa',big:1},
+    {k:'t2',q:()=>'🤫 Verdad 2 de 4',sub:'Otra cosa real y sorprendente',ph:'Ej: sé tocar el acordeón',big:1},
+    {k:'t3',q:()=>'🤫 Verdad 3 de 4',sub:'Otra verdad, mientras más increíble mejor',ph:'Ej: me perdí una vez en el metro de Santiago por tres horas',big:1},
+    {k:'t4',q:()=>'🤫 Verdad 4 de 4',sub:'La última verdad',ph:'Ej: de chico quería ser bombero',big:1},
+    {k:'lie',q:()=>'😈 Ahora 1 MENTIRA creíble',sub:'Inventa algo que parezca tan real como tus verdades. Se va a mezclar con ellas: ¡a ver si los engañas!',ph:'Ej: conocí a un futbolista famoso en un ascensor',big:1},
     {k:null,q:()=>'¡Listo! 🎉',sub:'Toca enviar y mira la tele: te van a presentar.',btn:'Enviar 🎤',last:1}
   ];
   window.PEMO=e=>{prof.emoji=e;saveProf();draw()};
+  window.PSET=(k,v)=>{prof[k]=v;saveProf();draw()};
   window.PNOPHOTO=()=>{prof.photo=null;saveProf();draw()};
   window.PPHOTO=inp=>{const f=inp.files&&inp.files[0];if(!f)return;const img=new Image();const url=URL.createObjectURL(f);
     img.onload=()=>{const s=220,cv=document.createElement('canvas');cv.width=s;cv.height=s;const m=Math.min(img.width,img.height);cv.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);prof.photo=cv.toDataURL('image/jpeg',.72);URL.revokeObjectURL(url);saveProf();draw()};img.src=url};
