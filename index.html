@@ -2895,13 +2895,15 @@ function tallyHtml(counts,opts,highlight=[]){
   const max=Math.max(1,...opts.map(o=>counts[o.id]||0));
   return opts.slice().sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)).map(o=>`<div class="bar"><div class="n">${highlight.includes(o.id)?'👑 ':''}${esc(o.label)}</div><div class="t"><div class="f" style="width:${(counts[o.id]||0)/max*100}%"></div></div><div class="c">${counts[o.id]||0}</div></div>`).join('');
 }
-function manualTally(g,opts){
-  return `<details><summary>Votos a mano (para quien no tiene celular)</summary><div class="row" style="margin-top:8px">${opts.map(o=>`<span class="chip">${esc(o.label)} <button class="x" onclick="A.man('${o.id}',-1)">−</button><b>${(g.manual||{})[o.id]||0}</b><button class="x" onclick="A.man('${o.id}',1)">+</button></span>`).join('')}</div></details>`;
+let _elig=[];
+function manualTally(g,opts){const off=_elig.filter(p=>!online(p));const ans=g.answers||{};
+  const rows=off.length?`<div style="margin:8px auto;max-width:900px"><p class="muted" style="margin:.2em">Votos de los que no tienen celular (toca su elección):</p>${off.map(p=>`<div class="row" style="justify-content:center;align-items:center;gap:6px;margin:4px 0"><b style="min-width:7em;text-align:right">${av(p)} ${esc(nm(p))}:</b>${opts.map(o=>`<button class="${ans[p]===String(o.id)?'b-gold':'b-ghost'}" style="padding:.3em .7em" onclick="A.manVote('${p}','${o.id}')">${esc(o.label)}</button>`).join('')}${ans[p]!==undefined?' ✅':''}</div>`).join('')}</div>`:'';
+  return rows+`<details><summary>Otros votos anónimos (invitados que no están en la lista)</summary><div class="row" style="margin-top:8px">${opts.map(o=>`<span class="chip">${esc(o.label)} <button class="x" onclick="A.man('${o.id}',-1)">−</button><b>${(g.manual||{})[o.id]||0}</b><button class="x" onclick="A.man('${o.id}',1)">+</button></span>`).join('')}</div></details>`;
 }
 function countVotes(g){const c={};Object.values(g.answers||{}).forEach(v=>{c[v]=(c[v]||0)+1});Object.entries(g.manual||{}).forEach(([k,v])=>{c[k]=(c[k]||0)+v});return c}
-function votedLine(g,eligible){
+function votedLine(g,eligible){_elig=eligible.slice();
   const done=eligible.filter(pid=>g.answers&&g.answers[pid]!==undefined);
-  return `<p class="muted center">Votos por celular: <b>${done.length}</b> de ${eligible.filter(online).length} conectados ${done.length?'· ✅ '+done.map(p=>esc(nm(p))).join(', '):''}</p>`;
+  return `<p class="muted center">Ya votaron <b>${done.length}</b> de ${eligible.length} ${done.length?'· ✅ '+done.map(p=>esc(nm(p))+(online(p)?' 📱':' ✋')).join(', '):''}</p>`;
 }
 
 /* ---------- avatares y presentaciones ---------- */
@@ -3219,6 +3221,7 @@ const A=window.A={
     const nrk=b64u.enc(crypto.getRandomValues(new Uint8Array(16)));for(const k in conns){try{conns[k].send({t:'reset',rk:nrk})}catch(e){}}
     S.players=[];S.devmap={};S.points={};S.asr=null;S.asrHist=[];S.g={};S.screen='lobby';S.rk=nrk;save();setTimeout(()=>location.reload(),300)},
   resetPts(){if(confirm('¿Reiniciar todos los puntos?')){S.points={};save();render()}},
+  manVote(pid,id){const g=(S.screen==='asr'&&S.asr&&S.asr.chal)||S.g;g.answers=g.answers||{};if(g.answers[pid]===String(id))delete g.answers[pid];else g.answers[pid]=String(id);save();render()},
   man(id,d){const g=(S.screen==='asr'&&S.asr&&S.asr.chal)||S.g;g.manual=g.manual||{};g.manual[id]=Math.max(0,(g.manual[id]||0)+d);save();render()},
   punish(pid,title,after){openWheel(title||'Ruleta del castigo',pid,after)},
   randV(){if(!S.players.length)return;S.ruletaVictim=pick(S.players).pid;save();render()},
