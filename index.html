@@ -109,16 +109,17 @@ body.demo .top{background:#5c1f1c}
 .wa{display:inline-flex;align-items:center;gap:6px;background:#25d366;color:#073b1d;font-weight:800;text-decoration:none;border-radius:14px;padding:.7em 1.1em}
 .wa:hover{filter:brightness(1.1)}
 #app{position:relative;z-index:1}
-body.host .card{background:rgba(27,74,49,.78);backdrop-filter:blur(3px)}
+body.host .card{background:rgba(27,74,49,.92)}
+body.host .wrap{padding-bottom:34vh}
 body.sceneonly #app{opacity:0;pointer-events:none}body.sceneonly #scene{height:100vh}body.sceneonly #scene .sm{bottom:16vh;--w:32vh}body.sceneonly #scene .face{font-size:8vh}
 body.sceneonly #scene .nm{font-size:3vh;bottom:-5vh}body.sceneonly #scene .bub{font-size:2.8vh;top:-17vh}
 body.sceneonly #scene .ground{height:44vh;bottom:-18vh}body.sceneonly #scene .tree{bottom:18vh;font-size:22vh}
 #sceneTitle{display:none}body.sceneonly #sceneTitle{display:block;position:fixed;top:5vh;left:0;right:0;text-align:center;z-index:2;font-size:7vh;font-weight:900;color:#f5c542;text-shadow:0 5px 0 #000;cursor:pointer}
 
-#scene{position:fixed;left:0;right:0;bottom:0;height:42vh;z-index:0;pointer-events:none;overflow:hidden}
-#scene .ground{position:absolute;left:-5%;right:-5%;bottom:-16vh;height:30vh;background:radial-gradient(ellipse at 50% 0,#ffffff 0,#e3eef7 60%,#c9dbea 100%);border-radius:50% 50% 0 0;box-shadow:0 -6px 30px #fff4}
-#scene .tree{position:absolute;bottom:9vh;font-size:13vh;filter:drop-shadow(0 6px 6px #0006)}
-#scene .sm{--w:19vh;position:absolute;bottom:8vh;width:var(--w);margin-left:calc(var(--w) / -2)}
+#scene{position:fixed;left:0;right:0;bottom:0;height:34vh;z-index:2;pointer-events:none;overflow:hidden}
+#scene .ground{position:absolute;left:-5%;right:-5%;bottom:-14vh;height:22vh;background:radial-gradient(ellipse at 50% 0,#ffffff 0,#e3eef7 60%,#c9dbea 100%);border-radius:50% 50% 0 0;box-shadow:0 -6px 30px #fff4}
+#scene .tree{position:absolute;bottom:6vh;font-size:11vh;filter:drop-shadow(0 6px 6px #0006)}
+#scene .sm{--w:15.5vh;position:absolute;bottom:6vh;width:var(--w);margin-left:calc(var(--w) / -2)}
 #scene .dz{position:relative;transform-origin:50% 100%;animation:dSway 1.2s ease-in-out infinite}
 #scene .dz.d1{animation-name:dHop;animation-duration:.6s}#scene .dz.d2{animation-name:dTwist;animation-duration:1.2s}#scene .dz.d3{animation-name:dShuffle;animation-duration:.9s}
 #scene.party .dz{animation:dHop .6s ease-in-out infinite!important;animation-delay:0s!important}
