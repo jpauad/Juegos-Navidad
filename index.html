@@ -2604,8 +2604,8 @@ function say(text,delay){
     let done=false;const fin=()=>{if(done)return;done=true;if(VO.cur&&VO.cur.fin===fin)VO.cur=null;res()};
     const start=()=>{if(t0<VO.cutBefore)return fin();VO.cur={t0,fin,tts:true};showSub(text);
       if(!VO.on||!hasTTS){setTimeout(fin,Math.min(9000,1200+text.length*55));return}
-      const parts=(text.replace(/[¡¿"“”«»]/g,'').match(/[^.!?,;:]*[.!?,;:]+|[^.!?,;:]+$/g)||[text]).map(x=>x.replace(/[,;:]+$/,'').trim()).filter(x=>/[\p{L}\d]/u.test(x));if(!parts.length){setTimeout(fin,300);return}let left=parts.length;
-      parts.forEach(pt=>{const u=new SpeechSynthesisUtterance(pt);if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='es-CL';u.rate=VO.style==='ar'?1.18:1.05;u.pitch=VO.style==='ar'?(MALE.test((VO.voice||{}).name||'')?1.0:1.08):1.02;u.onend=u.onerror=()=>{if(--left<=0)fin()};speechSynthesis.speak(u)});
+      const parts=(text.replace(/[¡¿"“”«»]/g,'').replace(/\s*[,;:]\s*/g,' ').replace(/\s*…\s*/g,' ').match(/[^.!?]*[.!?]+|[^.!?]+$/g)||[text]).map(x=>x.replace(/[.]+$/,'').trim()).filter(x=>/[\p{L}\d]/u.test(x));if(!parts.length){setTimeout(fin,300);return}let left=parts.length;
+      parts.forEach(pt=>{const u=new SpeechSynthesisUtterance(pt);if(VO.voice){u.voice=VO.voice;u.lang=VO.voice.lang}else u.lang='es-CL';u.rate=VO.style==='ar'?1.32:1.28;u.pitch=VO.style==='ar'?(MALE.test((VO.voice||{}).name||'')?1.0:1.08):1.02;u.onend=u.onerror=()=>{if(--left<=0)fin()};speechSynthesis.speak(u)});
       setTimeout(fin,4000+text.length*120)};
     delay?setTimeout(start,delay):start();
   })).then(()=>{VO.pending--});
