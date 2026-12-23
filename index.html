@@ -71,6 +71,20 @@ details{margin:8px 0} summary{cursor:pointer;font-weight:700;color:var(--gold)}
 .order .o.done{opacity:.55}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;z-index:50;padding:16px}
 .modal .box{background:var(--bg2);border:3px solid var(--gold);border-radius:24px;padding:22px;max-width:760px;width:100%;max-height:94vh;overflow:auto;text-align:center}
+@keyframes popin{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}.result.pop{animation:popin .6s ease-out;font-size:1.6em}
+#vs{position:fixed;inset:0;z-index:9000;display:flex;overflow:hidden;cursor:pointer;background:#000}
+#vs .side{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;text-align:center;padding:20px}
+#vs .l{padding-right:16%;background:linear-gradient(135deg,#7a0d0d,#e2433b);clip-path:polygon(0 0,100% 0,85% 100%,0 100%);margin-right:-8%;animation:vsL .5s cubic-bezier(.2,1.4,.4,1) both}
+#vs .r{padding-left:16%;background:linear-gradient(225deg,#0d2d7a,#2f6fb3);clip-path:polygon(15% 0,100% 0,100% 100%,0 100%);margin-left:-8%;animation:vsR .5s cubic-bezier(.2,1.4,.4,1) both}
+#vs .nm{font-size:min(8vh,6vw);font-weight:900;text-transform:uppercase;text-shadow:0 6px 0 #0008;letter-spacing:.03em}
+#vs .tag{font-size:min(3.4vh,3vw);font-weight:800;background:#0006;padding:.25em .8em;border-radius:99px}
+#vs .avb{font-size:min(20vh,16vw);line-height:1;filter:drop-shadow(0 10px 10px #0009)}#vs .avb img{width:min(26vh,22vw);height:min(26vh,22vw);border-radius:50%;border:6px solid #fff;object-fit:cover}
+#vs .mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+#vs .big{font-size:min(30vh,24vw);font-weight:900;font-style:italic;color:#f5c542;-webkit-text-stroke:6px #7a2d00;text-shadow:0 0 40px #ff8a00,0 10px 0 #000;animation:vsBoom .7s .45s cubic-bezier(.2,1.6,.4,1) both}
+#vs .ttl{position:absolute;top:4vh;left:0;right:0;text-align:center;font-size:min(6vh,5vw);font-weight:900;color:#fff;text-shadow:0 4px 0 #000;letter-spacing:.08em;animation:vsDrop .5s .9s both}
+#vs .bot{position:absolute;bottom:5vh;left:0;right:0;text-align:center;font-size:min(4.5vh,4vw);font-weight:800;color:#f5c542;text-shadow:0 3px 0 #000;animation:vsDrop .5s 1.2s both}
+@keyframes vsL{from{transform:translateX(-110%)}}@keyframes vsR{from{transform:translateX(110%)}}@keyframes vsBoom{from{transform:scale(6) rotate(-20deg);opacity:0}}@keyframes vsDrop{from{transform:translateY(-60px);opacity:0}}
+#vs.shake{animation:vsShake .4s .45s}@keyframes vsShake{20%{transform:translate(-14px,8px)}40%{transform:translate(12px,-10px)}60%{transform:translate(-8px,6px)}80%{transform:translate(6px,-4px)}}
 .wheelwrap{position:relative;width:min(48vh,80vw,460px);aspect-ratio:1;margin:10px auto}
 .wheelwrap svg{width:100%;height:100%;transition:transform 4.2s cubic-bezier(.12,.75,.12,1)}
 .pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-top:34px solid var(--gold);filter:drop-shadow(0 2px 2px #000);z-index:2}
@@ -2577,8 +2591,28 @@ const SFX={
   buzzer(){tone(150,.7,'sawtooth',.18);tone(155,.7,'square',.08)},
   applause(sec){sec=sec||2.5;for(let i=0;i<sec*45;i++)noise(.03,.05+Math.random()*.1,Math.random()*sec,'bandpass',1500+Math.random()*2000,1.5)},
   chime(){[1319,1568,2093].forEach((f,i)=>tone(f,.5,'sine',.12,i*.09))},
-  wheel(){let t=0,dt=.035;while(t<4.1){tone(1700,.025,'square',.05,t);t+=dt;dt*=1.075}}
+  wheel(delta,seg){/* clics de ruleta sincronizados con la animación (cubic-bezier .12,.75,.12,1 en 4.2 s) */
+    if(!delta){let t=0,dt=.035;while(t<4.1){tone(1700,.025,'square',.05,t);t+=dt;dt*=1.075}return}
+    const bz=(u,a,b)=>3*a*u*(1-u)*(1-u)+3*b*u*u*(1-u)+u*u*u;let last=0,lastT=-1;
+    for(let i=1;i<=3000;i++){const u=i/3000,x=bz(u,.12,.12)*4.2,y=bz(u,.75,1);const k=Math.floor(y*delta/seg*2);
+      if(k>last){last=k;if(x-lastT>.028){lastT=x;const v=.05+.1*Math.min(1,x/3);noise(.018,v*1.6,x,'bandpass',2600,3);tone(1100,.02,'triangle',v,x)}}}
+    noise(4.2,.05,0,'lowpass',500)},
+  fight(){noise(.35,.5,0,'lowpass',900);tone(70,.5,'sine',.6,0,40);noise(.6,.6,.45,'lowpass',300);tone(55,.8,'sine',.7,.45,30);noise(.3,.3,.45,'highpass',4000);
+    [0,.18,.36].forEach(w=>tone(1250,.9,'triangle',.15,1.1+w));[392,392,523,659,784].forEach((f,i)=>tone(f,i===4?.9:.15,'sawtooth',.08,1.7+i*.15));},
+  horns(){[0,.35,.7].forEach((w,j)=>{const f=[392,440,523][j];tone(f,.45,'sawtooth',.09,w,f*1.5);tone(f*1.01,.45,'square',.04,w,f*1.52)});
+    [523,659,784,1047].forEach((f,i)=>tone(f,i===3?.9:.16,'sawtooth',.07,1.1+i*.13));noise(.25,.25,0,'highpass',3000);noise(.25,.2,.35,'highpass',3000)}
 };
+function confetti(ms){ms=ms||4000;const cv=document.createElement('canvas');cv.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999';document.body.appendChild(cv);
+  const W=cv.width=innerWidth,H=cv.height=innerHeight,x=cv.getContext('2d');const cols=['#e2433b','#f5c542','#2a9a5f','#2f6fb3','#fff','#e8a33a','#b84bd6'];
+  const ps=Array.from({length:220},(_,i)=>({x:i%2?W*.1:W*.9,y:H*.75,vx:(i%2?1:-1)*(4+Math.random()*9),vy:-(10+Math.random()*12),r:Math.random()*6.28,vr:(Math.random()-.5)*.4,w:6+Math.random()*7,h:4+Math.random()*5,c:cols[i%cols.length]}));
+  const t0=performance.now();(function fr(t){const e=t-t0;x.clearRect(0,0,W,H);ps.forEach(p=>{p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.globalAlpha=Math.max(0,1-Math.max(0,e-ms+800)/800);x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore()});
+    if(e<ms)requestAnimationFrame(fr);else cv.remove()})(t0)}
+function vsIntro(T,V,title,sub,ms){const o=document.createElement('div');o.id='vs';o.className='shake';
+  const big=pid=>{const p=P(pid)||{};return p.photo?`<img src="${p.photo}">`:esc(p.emoji||'🙂')};
+  o.innerHTML=`<div class="side l"><div class="avb">${big(T)}</div><div class="nm">${esc(nm(T))}</div><div class="tag">🥊 Retador</div></div><div class="side r"><div class="avb">${big(V)}</div><div class="nm">${esc(nm(V))}</div><div class="tag">🛡️ Defiende el regalo</div></div>
+  <div class="mid"><div class="big">VS</div></div><div class="ttl">${esc(title)}</div><div class="bot">${esc(sub||'')}</div>`;
+  const old=document.getElementById('vs');if(old)old.remove();document.body.appendChild(o);SFX.fight();const close=()=>{o.remove()};o.onclick=close;setTimeout(close,ms||4500)}
+function celebrate(){confetti(4000);SFX.horns()}
 /* --- narración de estados --- */
 let lastSig=null,lastLog=0,lastTimerEnd=0,lastSecTick=0;
 const N=pid=>nm(pid);
@@ -3100,8 +3134,8 @@ const A=window.A={
     const target=360-((i+.5)*seg)+jitter;
     wheelRot=wheelRot-(((wheelRot%360)+360)%360)+360*6+target;
     const svg=$('#modal .wheel'); $('#spinbtn').disabled=true;
-    svg.style.transform=`rotate(${wheelRot}deg)`;SFX.wheel();
-    setTimeout(()=>{$('#wres').innerHTML=`<div class="result">${esc(items[i][0])} ${esc(items[i][1])}</div>`;SFX.chime();say(items[i][1]+'.');
+    const dlt=wheelRot-(+((svg.style.transform.match(/-?[\d.]+/)||[0])[0]));svg.style.transform=`rotate(${wheelRot}deg)`;SFX.wheel(dlt,seg);
+    setTimeout(()=>{$('#wres').innerHTML=`<div class="result pop">${esc(items[i][0])} ${esc(items[i][1])}</div>`;celebrate();say(items[i][1]+'.');
       $('#wbtns').innerHTML=modalFail?`<button class="b-ok big" onclick="A.closeModal(true)">✅ Superó la prueba</button><button class="b-red big" onclick="A.closeModal('fail')">❌ No la superó</button>`:`<button class="b-ok big" onclick="A.closeModal(true)">✅ ${modalAfter?'Cumplió, seguir':'Listo'}</button><button class="b-ghost" onclick="A.spin()">Girar de nuevo</button>`;},4300);
   },
   toggleStyle(){VO.style=VO.style==='ar'?'cl':'ar';store.set('cg_style',VO.style);VO.voice=pickVoice();hush();say(X('¡Hola, mi gente! Soy el relator del Comando Garra, che. ¡Que empiece la fiesta!','¡Hola, familia! Soy el relator del Comando Garra. ¡Que empiece la fiesta!'));render()},
@@ -3205,7 +3239,7 @@ const A=window.A={
     setTimeout(()=>$('#gdesc')&&$('#gdesc').focus(),50)},
   asrSaveDesc(gi){S.asr.gifts[gi].desc=($('#gdesc').value||'').trim();$('#modal').innerHTML='';save();render()},
   asrSteal(gi){const R=S.asr;const g=R.gifts[gi];const thief=R.actor;
-    if(R.phase==='final'){A.asrSnap();R.chal={gi,thief,victim:g.owner,stage:'pick',answers:{},manual:{},texts:{}};waitAll('🎯 ¡Desafío! '+nm(thief)+' quiere el regalo de '+nm(g.owner));save();render();return}
+    if(R.phase==='final'){A.asrSnap();R.chal={gi,thief,victim:g.owner,stage:'pick',answers:{},manual:{},texts:{}};waitAll('🥊 ¡Desafío! '+nm(thief)+' VS '+nm(g.owner));save();render();vsIntro(thief,g.owner,'🔔 ¡DESAFÍO! · VUELTA '+R.round,'En juego: el regalo #'+(gi+1)+(g.desc?' ('+g.desc+')':'')+' · ¡Sorteemos el desafío!');return}
     const doIt=()=>{A.asrSnap();
       if(R.pending){const ng=R.gifts[R.pending.gi];const victim=g.owner;g.owner=thief;g.steals++;ng.owner=victim;
         R.log.push(nm(thief)+' cambió el #'+(R.pending.gi+1)+' por el #'+(gi+1)+' de '+nm(victim)+(g.steals>=R.max?' (🔒 congelado)':''));A.asrNextTurn()}
@@ -3226,9 +3260,9 @@ const A=window.A={
     $('#modal').innerHTML=`<div class="modal"><div class="box"><h2>🎡 ¡Sorteo del desafío!</h2><p class="huge" style="font-size:2em">${esc(nm(c.thief))} vs ${esc(nm(c.victim))}</p>
       <div class="wheelwrap"><div class="pointer"></div>${wheelSVG(items,labels)}</div><div id="wres"></div></div></div>`;
     const target=360-((i+.5)*seg)+(Math.random()-.5)*seg*.6;wheelRot=wheelRot-(((wheelRot%360)+360)%360)+360*6+target;
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{const svg=$('#modal .wheel');if(svg)svg.style.transform=`rotate(${wheelRot}deg)`;SFX.wheel()}));
-    setTimeout(()=>{const g=CH_GAMES[i];$('#wres').innerHTML=`<div class="result">${esc(g[1])} ${esc(g[2])}</div>`;SFX.chime();
-      setTimeout(()=>{$('#modal').innerHTML='';delete c.spinning;A.chalSet(g[0])},1800)},4400)},
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{const svg=$('#modal .wheel');const dlt=wheelRot-(+((svg&&svg.style.transform.match(/-?[\d.]+/)||[0])[0]));if(svg)svg.style.transform=`rotate(${wheelRot}deg)`;SFX.wheel(dlt,seg)}));
+    setTimeout(()=>{const g=CH_GAMES[i];$('#wres').innerHTML=`<div class="result pop">${esc(g[1])} ${esc(g[2])}</div>`;celebrate();say('¡Tocó '+g[2]+'!');
+      setTimeout(()=>{$('#modal').innerHTML='';delete c.spinning;A.chalSet(g[0])},4000)},4400)},
   chalSet(game){const R=S.asr,c=R.chal;if(!c)return;c.game=game;c.key=uid();c.answers={};c.manual={};const T=c.thief,V=c.victim,TP=P(T)||{};
     const others=[T,V];
     if(game==='ruleta'){c.stage='go';save();render();A.chalWheel();return}
