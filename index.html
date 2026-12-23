@@ -110,26 +110,38 @@ body.demo .top{background:#5c1f1c}
 .wa:hover{filter:brightness(1.1)}
 #app{position:relative;z-index:1}
 body.host .card{background:rgba(27,74,49,.78);backdrop-filter:blur(3px)}
-body.sceneonly #app{opacity:0;pointer-events:none}body.sceneonly #scene{height:100vh}body.sceneonly #scene .sm{bottom:16vh;width:20vh}body.sceneonly #scene .face{width:12.4vh;height:12.4vh;margin-left:-6.2vh;top:-1.5vh;font-size:8vh}
-body.sceneonly #scene .prop{font-size:7vh;top:9vh}body.sceneonly #scene .hat{font-size:8vh;top:-8.5vh;margin-left:-5vh}body.sceneonly #scene .nm{font-size:3vh;bottom:-5vh}body.sceneonly #scene .bub{font-size:2.8vh;top:-17vh}
+body.sceneonly #app{opacity:0;pointer-events:none}body.sceneonly #scene{height:100vh}body.sceneonly #scene .sm{bottom:16vh;--w:32vh}body.sceneonly #scene .face{font-size:8vh}
+body.sceneonly #scene .nm{font-size:3vh;bottom:-5vh}body.sceneonly #scene .bub{font-size:2.8vh;top:-17vh}
 body.sceneonly #scene .ground{height:44vh;bottom:-18vh}body.sceneonly #scene .tree{bottom:18vh;font-size:22vh}
 #sceneTitle{display:none}body.sceneonly #sceneTitle{display:block;position:fixed;top:5vh;left:0;right:0;text-align:center;z-index:2;font-size:7vh;font-weight:900;color:#f5c542;text-shadow:0 5px 0 #000;cursor:pointer}
 
 #scene{position:fixed;left:0;right:0;bottom:0;height:42vh;z-index:0;pointer-events:none;overflow:hidden}
 #scene .ground{position:absolute;left:-5%;right:-5%;bottom:-16vh;height:30vh;background:radial-gradient(ellipse at 50% 0,#ffffff 0,#e3eef7 60%,#c9dbea 100%);border-radius:50% 50% 0 0;box-shadow:0 -6px 30px #fff4}
 #scene .tree{position:absolute;bottom:9vh;font-size:13vh;filter:drop-shadow(0 6px 6px #0006)}
-#scene .sm{position:absolute;bottom:8vh;width:12vh;transform-origin:50% 100%;animation:smBob 2.6s ease-in-out infinite}
-#scene .sm svg{width:100%;display:block}
-#scene .face{position:absolute;left:50%;top:-1vh;width:7.4vh;height:7.4vh;margin-left:-3.7vh;border-radius:50%;background:#fff;border:.45vh solid #fff;box-shadow:0 2px 6px #0005;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:5vh}
+#scene .sm{--w:19vh;position:absolute;bottom:8vh;width:var(--w);margin-left:calc(var(--w) / -2)}
+#scene .dz{position:relative;transform-origin:50% 100%;animation:dSway 1.2s ease-in-out infinite}
+#scene .dz.d1{animation-name:dHop;animation-duration:.6s}#scene .dz.d2{animation-name:dTwist;animation-duration:1.2s}#scene .dz.d3{animation-name:dShuffle;animation-duration:.9s}
+#scene.party .dz{animation:dHop .6s ease-in-out infinite!important;animation-delay:0s!important}
+#scene .shadow{position:absolute;left:25%;right:25%;bottom:-1.2vh;height:2.4vh;border-radius:50%;background:radial-gradient(#3d5a7a66,transparent 70%);animation:shd 1.2s ease-in-out infinite}
+#scene .armL,#scene .armR{transform-box:fill-box;animation:armL 1.2s ease-in-out infinite}#scene .armL{transform-origin:100% 100%}#scene .armR{transform-origin:0% 100%;animation-name:armR;animation-delay:-.6s}
+#scene .d1 .armL,#scene .d1 .armR,#scene.party .armL,#scene.party .armR{animation-name:armUp;animation-duration:.6s}#scene .d1 .armR,#scene.party .armR{animation-name:armUpR}
+#scene .sm svg{width:100%;display:block;filter:drop-shadow(0 .4vh .5vh #2a456333)}
+#scene .face{position:absolute;left:50%;top:calc(var(--w)*.41 - var(--w)*.195);width:calc(var(--w)*.39);height:calc(var(--w)*.39);margin-left:calc(var(--w)*-.195);border-radius:50%;background:#fff;border:.45vh solid #fff;box-shadow:0 2px 6px #0005;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:5vh}
 #scene .face img{width:100%;height:100%;object-fit:cover}
-#scene .hat{position:absolute;left:50%;top:-5.2vh;margin-left:-3.2vh;font-size:5vh;transform:rotate(-12deg)}
-#scene .prop{position:absolute;top:5.5vh;font-size:4.2vh;animation:smWave 1.8s ease-in-out infinite}
+#scene .hat{position:absolute;left:50%;top:calc(var(--w)*-.06);margin-left:calc(var(--w)*-.17);font-size:calc(var(--w)*.27);z-index:2;transform:rotate(-12deg)}
+#scene .prop{position:absolute;top:calc(var(--w)*.12);font-size:calc(var(--w)*.22);animation:smWave 1.8s ease-in-out infinite}
 #scene .nm{position:absolute;left:50%;bottom:-3.2vh;transform:translateX(-50%);white-space:nowrap;font-weight:800;font-size:1.9vh;color:#17402b;background:#fffd;padding:.1em .6em;border-radius:99px}
 #scene .bub{position:absolute;left:50%;top:-11vh;transform:translateX(-50%);background:#fff;color:#1b1b1b;font-weight:700;font-size:1.8vh;padding:.4em .8em;border-radius:14px;white-space:nowrap;box-shadow:0 3px 8px #0005;opacity:0;transition:opacity .4s}
 #scene .bub.on{opacity:1}
 #scene .ball{position:absolute;width:2.2vh;height:2.2vh;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff,inset -2px -2px 3px #bcd}
 #scene .poof{position:absolute;font-size:4vh;animation:poof .6s ease-out forwards}
-@keyframes smBob{50%{transform:translateY(-.8vh) rotate(1.5deg)}}@keyframes smWave{50%{transform:rotate(-18deg) translateY(-.6vh)}}@keyframes poof{to{transform:scale(2.2);opacity:0}}
+@keyframes dSway{0%,100%{transform:rotate(-9deg) translateY(0)}25%{transform:rotate(0) translateY(-1.4vh)}50%{transform:rotate(9deg) translateY(0)}75%{transform:rotate(0) translateY(-1.4vh)}}
+@keyframes dHop{0%,100%{transform:scale(1.07,.92)}45%{transform:translateY(-3.2vh) scale(.95,1.06)}60%{transform:translateY(-3.4vh) scale(.97,1.03)}}
+@keyframes dTwist{0%,100%{transform:skewX(8deg) rotate(-3deg)}50%{transform:skewX(-8deg) rotate(3deg) translateY(-.8vh)}}
+@keyframes dShuffle{0%,100%{transform:translateX(-1.6vh) rotate(-5deg)}50%{transform:translateX(1.6vh) rotate(5deg)}25%,75%{transform:translateY(-1vh)}}
+@keyframes shd{50%{transform:scaleX(.8);opacity:.7}}
+@keyframes armL{0%,100%{transform:rotate(18deg)}50%{transform:rotate(-30deg)}}@keyframes armR{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(30deg)}}
+@keyframes armUp{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(-55deg)}}@keyframes armUpR{0%,100%{transform:rotate(10deg)}50%{transform:rotate(55deg)}}@keyframes smWave{50%{transform:rotate(-18deg) translateY(-.6vh)}}@keyframes poof{to{transform:scale(2.2);opacity:0}}
 .snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .snow i{position:absolute;top:-10px;color:#fff;opacity:.5;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(110vh)}}
@@ -2811,14 +2823,18 @@ const PROPS=[[/pan|queque|torta|galleta/i,'🍞'],[/pavo|pollo|cerdo|pierna|asad
  [/cant|karaoke|villancico/i,'🎤'],[/bail|cueca|danz/i,'💃'],[/cocin|chef|receta/i,'🍳'],[/guitarr|músic|music|piano|acorde/i,'🎸'],[/dorm|siesta/i,'😴'],[/chiste|humor/i,'🤡'],[/fútbol|futbol|pelota/i,'⚽'],[/silb/i,'🎶'],[/malabar/i,'🤹'],[/pint|dibuj/i,'🎨'],[/leer|libro/i,'📚'],[/viaj|avión|avion/i,'✈️'],[/foto/i,'📷'],[/jard|plant/i,'🌻']];
 const propOf=p=>{for(const t of [p.talent,p.food,p.place]){if(!t)continue;for(const [re,e] of PROPS)if(re.test(t))return e}return pick(['🎁','🍪','☕','🔔','🧣'])};
 const HATS=['🎩','👑','🧢','🎓'];
-const SMB='<svg viewBox="0 0 100 130"><ellipse cx="50" cy="98" rx="40" ry="32" fill="#fff" stroke="#cfdce8" stroke-width="2"/><ellipse cx="50" cy="52" rx="29" ry="25" fill="#fff" stroke="#cfdce8" stroke-width="2"/><path d="M24 34 q26 10 52 0 l-2 9 q-24 9 -48 0z" fill="#d23b33"/><path d="M66 40 l8 22 l-9 -2z" fill="#d23b33"/><circle cx="50" cy="52" r="3.4" fill="#333"/><circle cx="50" cy="65" r="3.4" fill="#333"/><circle cx="50" cy="90" r="3.8" fill="#333"/><circle cx="50" cy="105" r="3.8" fill="#333"/></svg>';
+const SMB='<svg viewBox="-30 -10 160 145" style="overflow:visible"><defs><radialGradient id="sg" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1f6fb"/><stop offset=".85" stop-color="#cfdeec"/><stop offset="1" stop-color="#a9bfd4"/></radialGradient></defs>'
+ +'<g class="armL"><path d="M28 58 L-4 40 M6 46 L-2 33 M6 46 L-8 49" stroke="#5a3a1e" stroke-width="3.6" stroke-linecap="round" fill="none"/></g><g class="armR"><path d="M72 58 L104 40 M94 46 L102 33 M94 46 L108 49" stroke="#5a3a1e" stroke-width="3.6" stroke-linecap="round" fill="none"/></g>'
+ +'<ellipse cx="50" cy="100" rx="40" ry="31" fill="url(#sg)"/><ellipse cx="50" cy="56" rx="28" ry="24" fill="url(#sg)"/><ellipse cx="50" cy="78" rx="24" ry="5" fill="#9fb6cc" opacity=".35"/>'
+ +'<path d="M23 38 q27 11 54 0 l-1 10 q-26 10 -52 0z" fill="#c8302a"/><path d="M23 38 q27 11 54 0" stroke="#e85a50" stroke-width="2" fill="none"/><path d="M64 45 l9 24 l-10 -2z" fill="#c8302a"/><path d="M66 60 l7 1 M65 55 l7 1" stroke="#fff" stroke-width="1.4" opacity=".6"/>'
+ +'<circle cx="50" cy="58" r="3.2" fill="#2b2b2b"/><circle cx="50" cy="69" r="3.2" fill="#2b2b2b"/><circle cx="50" cy="92" r="3.6" fill="#2b2b2b"/><circle cx="50" cy="106" r="3.6" fill="#2b2b2b"/><circle cx="49" cy="91" r="1" fill="#777"/><circle cx="49" cy="105" r="1" fill="#777"/></svg>';
 let sceneSig='',sceneT=null;
 function updateScene(){const el=document.getElementById('scene');if(!el||!S)return;const ps=S.players.slice(0,14);
   const sig=JSON.stringify(ps.map(p=>[p.pid,p.name,!!p.photo,p.emoji,p.talent,p.food]));if(sig===sceneSig)return;sceneSig=sig;
   const n=ps.length;let h='<div class="ground"></div><div class="tree" style="left:1.5vw">🎄</div><div class="tree" style="right:1.5vw;font-size:10vh">🎄</div>';
   ps.forEach((p,i)=>{const x=n===1?50:8+i*(84/(n-1));const flip=x>50;const face=p.photo?`<img src="${p.photo}">`:esc(p.emoji||'🙂');
-    h+=`<div class="sm" data-pid="${p.pid}" style="left:calc(${x}vw - 6vh);animation-delay:${-(i*.37)}s"><div class="bub"></div><div class="hat">${i%3===0?HATS[i%HATS.length]:''}</div>${SMB}<div class="face">${face}</div><div class="prop" style="${flip?'left':'right'}:-2.2vh;animation-delay:${-(i*.5)}s">${propOf(p)}</div><div class="nm">${esc(p.nick||p.name)}</div></div>`});
-  el.innerHTML=h;if(!sceneT)sceneT=setInterval(sceneAct,3200)}
+    h+=`<div class="sm" data-pid="${p.pid}" style="left:${x}vw"><div class="shadow"></div><div class="dz d${i%4}" style="animation-delay:${-(i*.15)}s"><div class="bub"></div><div class="hat">${i%3===0?HATS[i%HATS.length]:''}</div>${SMB}<div class="face">${face}</div><div class="prop" style="${flip?'left':'right'}:-2%">${propOf(p)}</div></div><div class="nm">${esc(p.nick||p.name)}</div></div>`});
+  el.innerHTML=h;if(!sceneT){sceneT=setInterval(sceneAct,3200);setInterval(()=>{const e=document.getElementById('scene');if(!e)return;e.classList.add('party');setTimeout(()=>e.classList.remove('party'),7200)},20000)}}
 function sceneAct(){const el=document.getElementById('scene');if(!el)return;const sms=[...el.querySelectorAll('.sm')];if(!sms.length)return;
   if(sms.length>1&&Math.random()<.6){const a=pick(sms);let b=pick(sms);if(b===a)b=sms[(sms.indexOf(a)+1)%sms.length];snowball(el,a,b);return}
   const sm=pick(sms),p=P(sm.dataset.pid)||{};const lines=[p.talent&&('Mi talento: '+p.talent),p.food&&('¡Quiero '+p.food+'!'),p.place&&('Yo estuve en '+p.place),p.nick&&('Díganme '+p.nick),'¡Feliz Navidad! 🎄','¡Jo jo jo!','¿Quién me robará el regalo? 🎁'].filter(Boolean);
