@@ -1,4 +1,4 @@
-# Juegos Navidad – Comando Garra
+# Juegos Navidad – Rudolf Party Game
 
 App de juegos para la cena de Navidad: registro de invitados por celular y Amigo Secreto Robado en 3 vueltas con desafíos.
 
