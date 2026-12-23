@@ -2760,6 +2760,7 @@ function startPeer(){
 function onData(c,d){
   if(!d||typeof d!=='object')return;
   if(d.t==='hello'){
+    if(d.rk&&S.rk&&d.rk!==S.rk){try{c.send({t:'reset',rk:S.rk})}catch(e){}return}
     const dev=String(d.pid||'').slice(0,40); let name=String(d.name||'').trim().slice(0,24); if(!dev||!name)return;
     let pid=S.devmap[dev];
     if(!pid||!P(pid)){
@@ -2860,6 +2861,7 @@ SCREENS.lobby=()=>{
       <span class="status"><span class="dot ${online(p.pid)?'on':''}"></span> ${p.reg?'✅ presentado':online(p.pid)?'✍️ respondiendo…':''}</span>
       ${p.reg?`<button class="b-ghost" style="padding:.3em .6em;font-size:.85em" onclick="A.spot('${p.pid}')">🎤 Presentar</button>`:`<button class="b-ghost" style="padding:.3em .6em;font-size:.85em" onclick="A.interview('${p.pid}')">📝 Entrevistar</button>`}</div>`).join('')||'<p class="muted">Todavía no llega nadie. ¡Escaneen el QR!</p>'}</div>
     <div class="row" style="margin-top:12px"><input id="newp" placeholder="Agregar invitado sin celular" maxlength="24" onkeydown="if(event.key==='Enter')A.addP()"><button onclick="A.addP()">Agregar</button></div>
+    ${S.players.length?`<p style="margin-top:10px"><button class="b-ghost" style="font-size:.85em" onclick="A.resetAll()">🗑️ Borrar participantes y empezar de cero</button></p>`:""}
   </div></div>
   <div class="center" style="margin:22px 0"><button class="b-red big" style="font-size:1.6em;padding:.8em 1.6em" onclick="A.go('asr')">🎁 ¡Empezar el Gran Juego!</button><p class="muted">Amigo Secreto Robado en 3 vueltas, con desafíos de todos los juegos.</p><button class="b-ghost" onclick="A.demo()">🎬 Ver demo con relator</button></div>
   <details><summary>🎲 Juegos sueltos y puntos</summary>
@@ -3124,6 +3126,9 @@ const A=window.A={
   fs(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}},
   addP(){const i=$('#newp');const n=(i.value||'').trim().slice(0,24);if(!n)return;if(S.players.some(p=>p.name.toLowerCase()===n.toLowerCase())){i.value='';return}S.players.push({pid:'p'+uid(),name:n});i.value='';save();render();setTimeout(()=>$('#newp')&&$('#newp').focus(),0)},
   delP(pid){if(!confirm('¿Quitar a '+nm(pid)+'?'))return;S.players=S.players.filter(p=>p.pid!==pid);for(const d in S.devmap)if(S.devmap[d]===pid)delete S.devmap[d];if(conns[pid]){try{conns[pid].send({t:'view',view:{v:'wait',msg:'Te sacaron de la sala 👋'}})}catch(e){}delete conns[pid]}save();render()},
+  resetAll(){if(!confirm('¿Borrar TODOS los participantes, sus entrevistas, puntos y el juego en curso?\n\nSe genera un QR nuevo: los celulares tendrán que entrar de nuevo.'))return;
+    const nrk=b64u.enc(crypto.getRandomValues(new Uint8Array(16)));for(const k in conns){try{conns[k].send({t:'reset',rk:nrk})}catch(e){}}
+    S.players=[];S.devmap={};S.points={};S.asr=null;S.asrHist=[];S.g={};S.screen='lobby';S.rk=nrk;save();setTimeout(()=>location.reload(),300)},
   resetPts(){if(confirm('¿Reiniciar todos los puntos?')){S.points={};save();render()}},
   man(id,d){const g=(S.screen==='asr'&&S.asr&&S.asr.chal)||S.g;g.manual=g.manual||{};g.manual[id]=Math.max(0,(g.manual[id]||0)+d);save();render()},
   punish(pid,title,after){openWheel(title||'Ruleta del castigo',pid,after)},
@@ -3337,19 +3342,22 @@ if(S.screen==='asr'&&S.asr&&S.asr.phase==='shuffle'){S.asr.phase='play';S.asr.tu
 function playerMain(code,rk){
   rk=rk||store.get('cg_rk_'+code,null);if(rk)store.set('cg_rk_'+code,rk);
   let dev=store.get('cg_dev',null); if(!dev){dev='d'+uid()+uid();store.set('cg_dev',dev)}
-  let name=store.get('cg_name',''); let peer=null, conn=null, view=null, status='', myName='', sent={};
+  let SK=code+'.'+(rk||'');let name=store.get('cg_name_'+SK,''); let peer=null, conn=null, view=null, status='', myName='', sent={};
   const app=$('#app');
   function shell(inner){app.innerHTML=`<div class="phone"><div class="row" style="justify-content:space-between"><b>🎄 Comando Garra</b><span class="status">${esc(myName?myName+' · ':'')}${esc(status)}</span></div>${inner}</div>`}
-  function joinForm(){shell(`<div class="card center" style="margin-top:20px"><h2>¡Bienvenido a la cena!</h2><p>Sala <b style="color:var(--gold)">${esc(code)}</b></p><p>¿Cómo te llamas?</p><input id="nm" maxlength="24" value="${esc(name)}" style="width:100%;font-size:1.3em" placeholder="Tu nombre" onkeydown="if(event.key==='Enter')JOIN()"><p><button class="b-gold big" style="width:100%" onclick="JOIN()">Entrar 🎅</button></p></div>`)}
-  window.JOIN=()=>{const n=($('#nm').value||'').trim().slice(0,24);if(!n)return;name=n;store.set('cg_name',n);connect();if(window.RELAYHELLO)RELAYHELLO()};
+  function joinForm(){shell(`<div class="card center" style="margin-top:20px"><h2>¡Bienvenido a la cena!</h2><p>Sala <b style="color:var(--gold)">${esc(code)}</b></p><p>¿Cómo te llamas?</p><input id="nm" maxlength="24" value="${esc(name)}" style="width:100%;font-size:1.3em" placeholder="Tu nombre" onkeydown="if(event.key==='Enter')JOIN()"><p><button class="b-gold big" style="width:100%" onclick="JOIN()">Entrar 🎅</button></p>${name?'<p><button class="b-ghost" onclick="OTRO()">No soy '+esc(name)+': empezar de cero</button></p>':''}</div>`)}
+  function forget(){store.set('cg_name_'+SK,'');store.set('cg_prof_'+SK,{});name='';prof={};pstep=0;sent={};view=null;myName='';dev='d'+uid()+uid();store.set('cg_dev',dev)}
+  window.OTRO=()=>{forget();joinForm()};
+  function onReset(nrk){try{conn&&conn.close()}catch(e){}forget();if(nrk){store.set('cg_rk_'+code,nrk);history.replaceState(null,'','#join='+code+'.'+nrk)}shell('<div class="card center" style="margin-top:20px"><h2>🔄 La sala se reinició</h2><p>Un momento…</p></div>');setTimeout(()=>location.reload(),800)}
+  window.JOIN=()=>{const n=($('#nm').value||'').trim().slice(0,24);if(!n)return;name=n;store.set('cg_name_'+SK,n);connect();if(window.RELAYHELLO)RELAYHELLO()};
   let dialTok=0,dialT=null,peerT=null,fails=0,connected=false,relayOn=false,relayT=null;
   function startRelay(){if(relayOn||!rk||!window.crypto||!crypto.subtle)return;relayOn=true;
     relayKeys(rk).then(({key,topic})=>{let cur=null;let pingT=null;
       const rc={open:true,relay:true,send(x){if(!cur)return;seal(key,{dev,d:x}).then(b=>cur.publish(topic+'/h',b)).catch(()=>{})},close(){}};
       const onMsg=async(t,buf)=>{let d;try{d=await unseal(key,buf)}catch(e){return}if(!d)return;
         if(!(conn&&conn.open&&!conn.relay)){conn=rc;connected=true;dialTok++;clearTimeout(dialT);clearTimeout(peerT);status='Conectado ✅'}
-        if(d.t==='who'){hello();return}if(d.t==='welcome'){myName=d.name;draw()}else if(d.t==='view'){view=d.view;draw()}};
-      const hello=()=>{if(!name||(conn&&conn.open&&!conn.relay))return;rc.send({t:'hello',pid:dev,name})};window.RELAYHELLO=hello;
+        if(d.t==='reset'){onReset(d.rk);return}if(d.t==='who'){hello();return}if(d.t==='welcome'){myName=d.name;draw()}else if(d.t==='view'){view=d.view;draw()}};
+      const hello=()=>{if(!name||(conn&&conn.open&&!conn.relay))return;rc.send({t:'hello',pid:dev,name,rk})};window.RELAYHELLO=hello;
       const mqs=MQ_BROKERS.map(url=>{const m=MQ(url,[topic+'/p/'+dev],onMsg,alive=>{if(alive&&(!cur||!cur.alive)){cur=m;hello()}else if(!alive&&cur===m){cur=mqs.find(x=>x.alive)||null;if(cur)hello()}});return m});
       pingT=setInterval(()=>{if(conn===rc)rc.send({t:'ping'});else if(!(conn&&conn.open))hello()},15000);
     }).catch(e=>console.error('relay',e))}
@@ -3383,8 +3391,8 @@ function playerMain(code,rk){
     dialT=setTimeout(()=>{if(tok!==dialTok||c.open)return;fails++;try{c.close()}catch(e){}
       if(viaRelay()){dialT=setTimeout(dial,30000);return}
       if(fails%3===0){try{peer.destroy()}catch(e){}peer=null;connect()}else dial()},10000);
-    c.on('open',()=>{if(tok!==dialTok)return;clearTimeout(dialT);fails=0;connected=true;conn=c;status='Conectado ✅';c.send({t:'hello',pid:dev,name});draw()});
-    c.on('data',d=>{if(tok!==dialTok||!d)return;if(d.t==='welcome'){myName=d.name;if(d.rk&&!rk){rk=d.rk;store.set('cg_rk_'+code,rk)}draw()}else if(d.t==='view'){view=d.view;draw()}});
+    c.on('open',()=>{if(tok!==dialTok)return;clearTimeout(dialT);fails=0;connected=true;conn=c;status='Conectado ✅';c.send({t:'hello',pid:dev,name,rk});draw()});
+    c.on('data',d=>{if(tok!==dialTok||!d)return;if(d.t==='reset'){onReset(d.rk);return}if(d.t==='welcome'){myName=d.name;if(d.rk&&!rk){rk=d.rk;store.set('cg_rk_'+code,rk)}draw()}else if(d.t==='view'){view=d.view;draw()}});
     c.on('error',()=>{if(tok!==dialTok)return;fails++;clearTimeout(dialT);dialT=setTimeout(dial,viaRelay()?30000:2000)});
     c.on('close',()=>{if(tok!==dialTok)return;if(conn===c){connected=false;conn=null;status='Reconectando…';draw();armRelay();if(relayOn&&window.RELAYHELLO)RELAYHELLO()}clearTimeout(dialT);dialT=setTimeout(dial,2000)});
   }
@@ -3392,9 +3400,9 @@ function playerMain(code,rk){
   window.ANS=(key,val)=>{sent[key]=val;try{conn.send({t:'ans',key,val})}catch(e){}draw()};
   window.SENDTXT=key=>{const t=($('#ptxt').value||'').trim();if(t)ANS(key,t)};
   window.EDIT=key=>{delete sent[key];draw()};
-  let prof=store.get('cg_prof',{}), pstep=0;
+  let prof=store.get('cg_prof_'+SK,{}), pstep=0;
   const EMO=['🎅','🤶','🦌','⛄','🎄','🌟','🐧','🐻','🦊','🐱','🐶','🐵','🦁','🐸','🦄','🐙','🦖','🤖','👽','🥳','😎','🤠','🧙','🦸'];
-  const saveProf=()=>{const c=Object.assign({},prof);try{store.set('cg_prof',c)}catch(e){}};
+  const saveProf=()=>{const c=Object.assign({},prof);try{store.set('cg_prof_'+SK,c)}catch(e){}};
   const field=(k,ph,big)=>big?`<textarea id="pf" maxlength="90" placeholder="${ph}">${esc(prof[k]||'')}</textarea>`:`<input id="pf" maxlength="60" style="width:100%;font-size:1.2em" value="${esc(prof[k]||'')}" placeholder="${ph}">`;
   const STEPS=[
     {k:null,q:()=>`¡Hola ${esc(name)}! 🎅`,sub:'Bienvenido al Gran Juego del Comando Garra. Te vamos a hacer unas preguntas, y OJO: tus respuestas son parte del juego. 📺 La tele te va a presentar con tu apodo, talento y comida favorita. 🧠 Después habrá preguntas sobre ti con 5 alternativas (tu signo, dónde naciste, tus viajes raros…). 🕵️ Y tus 4 verdades y 1 mentira se usan en un desafío: la familia verá tus 5 frases mezcladas y tendrá que adivinar cuál es la mentira. Si no la descubren, ¡te puedes llevar un regalo! Contesta con ganas y que nadie mire.',btn:'¡Vamos!'},
@@ -3438,7 +3446,7 @@ function playerMain(code,rk){
     if(v.v==='mimic') return shell(`<div class="card center" style="margin-top:14px"><p>🤫 Actúa sin hablar:</p><div class="secret"><p class="huge" style="font-size:2.6em">${esc(v.word)}</p></div><button class="b-ok big" style="width:100%;margin:6px 0" onclick='ANS(${JSON.stringify(v.key)},"ok")'>✅ ¡Adivinaron!</button><button class="b-ghost big" style="width:100%" onclick='ANS(${JSON.stringify(v.key)},"skip")'>⏭ Pasar</button></div>`);
     shell('<div class="card">…</div>');
   }
-  if(name) connect(); else joinForm();
+  joinForm();
 }
 </script>
 </body>
