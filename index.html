@@ -2653,7 +2653,7 @@ function vsIntro(T,V,title,sub,ms){const o=document.createElement('div');o.id='v
   const big=pid=>{const p=P(pid)||{};return p.photo?`<img src="${p.photo}">`:esc(p.emoji||'🙂')};
   o.innerHTML=`<div class="side l"><div class="avb">${big(T)}</div><div class="nm">${esc(nm(T))}</div><div class="tag">🥊 Retador</div></div><div class="side r"><div class="avb">${big(V)}</div><div class="nm">${esc(nm(V))}</div><div class="tag">🛡️ Defiende el regalo</div></div>
   <div class="mid"><div class="big">VS</div></div><div class="ttl">${esc(title)}</div><div class="bot">${esc(sub||'')}</div>`;
-  const old=document.getElementById('vs');if(old)old.remove();document.body.appendChild(o);SFX.fight();const close=()=>{o.remove()};o.onclick=close;setTimeout(close,ms||4500)}
+  const old=document.getElementById('vs');if(old)old.remove();document.body.appendChild(o);SFX.fight();const close=()=>{o.remove()};o.onclick=close;setTimeout(close,ms||9000)}
 function celebrate(){confetti(4000);SFX.horns()}
 /* --- narración de estados --- */
 let lastSig=null,lastLog=0,lastTimerEnd=0,lastSecTick=0;
