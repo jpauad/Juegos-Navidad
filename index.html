@@ -3115,7 +3115,7 @@ SCREENS.asr=()=>{
     ${myFrozen?'<p>Su regalo está congelado 🔒, así que no puede cambiarlo.</p>':'<p>¿Quiere otro regalo? Toca 🎯 en el que quiera. Para llevárselo tiene que <b>ganar un desafío</b>. Si pierde, se queda con el suyo.</p>'}
     <button class="b-ok big" onclick="A.asrKeep()">🙂 Me quedo con el mío</button></div>`;
   }else if(R.phase==='done'){
-    head=`<div class="card center"><p class="huge">🎉 ¡Terminó el Gran Juego!</p><p>Así quedaron los regalos:</p></div>`;
+    head=`<div class="card center" style="padding:10px 14px"><p style="font-size:2em;font-weight:900;margin:.1em 0">🎉 ¡Terminó el Gran Juego! <span style="font-size:.5em;font-weight:700;opacity:.85">Así quedaron los regalos 👇</span></p></div>`;
   }
   const grid=`<div class="grid g3" style="margin-top:14px">${R.gifts.map((g,gi)=>{
     const fr=g.steals>=R.max;
