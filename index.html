@@ -134,6 +134,12 @@ body.sceneonly #scene .ground{height:44vh;bottom:-18vh}body.sceneonly #scene .tr
 #scene .bub{position:absolute;left:50%;top:-11vh;transform:translateX(-50%);background:#fff;color:#1b1b1b;font-weight:700;font-size:1.8vh;padding:.4em .8em;border-radius:14px;white-space:nowrap;box-shadow:0 3px 8px #0005;opacity:0;transition:opacity .4s}
 #scene .bub.on{opacity:1}
 #scene .ball{position:absolute;width:2.2vh;height:2.2vh;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff,inset -2px -2px 3px #bcd}
+#scene .thing{position:absolute;font-size:3.6vh;line-height:1;filter:drop-shadow(0 2px 3px #0006)}
+#scene .splats{position:absolute;inset:0;pointer-events:none}#scene .splats i{position:absolute;width:2.4vh;height:1.8vh;border-radius:45% 55% 50% 40%;background:#fff;box-shadow:.5vh .3vh 0 -.2vh #fff,-.4vh .4vh 0 -.3vh #e8f0f7;opacity:.95}
+#scene .dm2 .hat{transform:translate(4vh,10vh) rotate(80deg);transition:transform .6s cubic-bezier(.5,-.3,.7,1.4)}
+#scene .dm3 .armR{opacity:0}#scene .dm3 .prop{transform:translateY(6vh) rotate(90deg)!important;animation:none!important;transition:transform .5s}
+#scene .dm4 .dz{filter:saturate(.8)}#scene .dm4 svg{transform:rotate(-7deg) translateX(-.5vh);transition:transform .4s}#scene .dm4 .face{transform:rotate(12deg) translateX(.6vh)}
+#scene .dm5 svg{transform:scale(1.1,.82) rotate(-7deg);transform-origin:50% 100%}#scene .dm5 .armL{opacity:0}#scene .dm5 .face{transform:rotate(-15deg) translate(-1vh,2vh)}
 #scene .poof{position:absolute;font-size:4vh;animation:poof .6s ease-out forwards}
 @keyframes dSway{0%,100%{transform:rotate(-9deg) translateY(0)}25%{transform:rotate(0) translateY(-1.4vh)}50%{transform:rotate(9deg) translateY(0)}75%{transform:rotate(0) translateY(-1.4vh)}}
 @keyframes dHop{0%,100%{transform:scale(1.07,.92)}45%{transform:translateY(-3.2vh) scale(.95,1.06)}60%{transform:translateY(-3.4vh) scale(.97,1.03)}}
@@ -142,6 +148,7 @@ body.sceneonly #scene .ground{height:44vh;bottom:-18vh}body.sceneonly #scene .tr
 @keyframes shd{50%{transform:scaleX(.8);opacity:.7}}
 @keyframes armL{0%,100%{transform:rotate(18deg)}50%{transform:rotate(-30deg)}}@keyframes armR{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(30deg)}}
 @keyframes armUp{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(-55deg)}}@keyframes armUpR{0%,100%{transform:rotate(10deg)}50%{transform:rotate(55deg)}}@keyframes smWave{50%{transform:rotate(-18deg) translateY(-.6vh)}}@keyframes poof{to{transform:scale(2.2);opacity:0}}
+.chip:has(input.asrp:checked){background:var(--gold);color:#1b1b1b;border-color:var(--gold)}
 .snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .snow i{position:absolute;top:-10px;color:#fff;opacity:.5;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(110vh)}}
@@ -2834,17 +2841,30 @@ function updateScene(){const el=document.getElementById('scene');if(!el||!S)retu
   const n=ps.length;let h='<div class="ground"></div><div class="tree" style="left:1.5vw">🎄</div><div class="tree" style="right:1.5vw;font-size:10vh">🎄</div>';
   ps.forEach((p,i)=>{const x=n===1?50:8+i*(84/(n-1));const flip=x>50;const face=p.photo?`<img src="${p.photo}">`:esc(p.emoji||'🙂');
     h+=`<div class="sm" data-pid="${p.pid}" style="left:${x}vw"><div class="shadow"></div><div class="dz d${i%4}" style="animation-delay:${-(i*.15)}s"><div class="bub"></div><div class="hat">${i%3===0?HATS[i%HATS.length]:''}</div>${SMB}<div class="face">${face}</div><div class="prop" style="${flip?'left':'right'}:-2%">${propOf(p)}</div></div><div class="nm">${esc(p.nick||p.name)}</div></div>`});
-  el.innerHTML=h;if(!sceneT){sceneT=setInterval(sceneAct,3200);setInterval(()=>{const e=document.getElementById('scene');if(!e)return;e.classList.add('party');setTimeout(()=>e.classList.remove('party'),7200)},20000)}}
+  el.innerHTML=h;el.querySelectorAll('.sm').forEach(sm=>applyDmg(sm));if(!sceneT){sceneT=1;sceneLoop();setInterval(()=>{const e=document.getElementById('scene');if(!e)return;e.classList.add('party');setTimeout(()=>e.classList.remove('party'),7200)},20000)}}
+const SH={};let throwsN=0;
+const ITEMS=[['🍪','💥'],['👟','💥'],['🥚','🍳'],['🔔','✨'],['🥾','💥'],['🍬','✨'],['🌲','🌟'],['🍭','✨']];
+function sceneLoop(){const el=document.getElementById('scene');const n=el?el.querySelectorAll('.sm').length:0;
+  const burst=n<3?1:n<6?2:n<10?3:4;for(let i=0;i<burst;i++)setTimeout(sceneAct,i*450);
+  setTimeout(sceneLoop,Math.max(900,3400-n*240))}
+function applyDmg(sm){const h=SH[sm.dataset.pid]||0;sm.classList.toggle('dm1',h>=2);sm.classList.toggle('dm2',h>=4);sm.classList.toggle('dm3',h>=6);sm.classList.toggle('dm4',h>=8);sm.classList.toggle('dm5',h>=10);
+  let sp=sm.querySelector('.splats');if(!sp){sp=document.createElement('div');sp.className='splats';sm.querySelector('.dz').appendChild(sp)}
+  const want=Math.min(8,h);while(sp.children.length<want){const d=document.createElement('i');d.style.left=(20+Math.random()*60)+'%';d.style.top=(35+Math.random()*55)+'%';d.style.transform='scale('+(.6+Math.random()*.8)+')';sp.appendChild(d)}
+  while(sp.children.length>want)sp.lastChild.remove()}
+function hitSm(el,sm){const pid=sm.dataset.pid;SH[pid]=(SH[pid]||0)+1;applyDmg(sm);
+  if(SH[pid]>=12){setTimeout(()=>{SH[pid]=0;applyDmg(sm);const r=el.getBoundingClientRect(),rb=sm.getBoundingClientRect();const sp=document.createElement('div');sp.className='poof';sp.textContent='✨';sp.style.fontSize='9vh';sp.style.left=(rb.left-r.left+rb.width/2-30)+'px';sp.style.top=(rb.top-r.top+rb.height*.3)+'px';el.appendChild(sp);setTimeout(()=>sp.remove(),700);
+    const bb=sm.querySelector('.bub');bb.textContent='¡Me rearmé! ⛄';bb.classList.add('on');setTimeout(()=>bb.classList.remove('on'),2000)},900)}}
 function sceneAct(){const el=document.getElementById('scene');if(!el)return;const sms=[...el.querySelectorAll('.sm')];if(!sms.length)return;
-  if(sms.length>1&&Math.random()<.6){const a=pick(sms);let b=pick(sms);if(b===a)b=sms[(sms.indexOf(a)+1)%sms.length];snowball(el,a,b);return}
+  if(sms.length>1&&Math.random()<.75){const a=pick(sms);let b=pick(sms);if(b===a)b=sms[(sms.indexOf(a)+1)%sms.length];snowball(el,a,b);return}
   const sm=pick(sms),p=P(sm.dataset.pid)||{};const lines=[p.talent&&('Mi talento: '+p.talent),p.food&&('¡Quiero '+p.food+'!'),p.place&&('Yo estuve en '+p.place),p.nick&&('Díganme '+p.nick),'¡Feliz Navidad! 🎄','¡Jo jo jo!','¿Quién me robará el regalo? 🎁'].filter(Boolean);
   const bb=sm.querySelector('.bub');bb.textContent=String(pick(lines)).slice(0,42);bb.classList.add('on');setTimeout(()=>bb.classList.remove('on'),2600)}
 function snowball(el,a,b){const r=el.getBoundingClientRect(),ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
   const x0=ra.left+ra.width/2-r.left,y0=ra.top+ra.height*.45-r.top,x1=rb.left+rb.width/2-r.left,y1=rb.top+rb.height*.3-r.top;
-  const ball=document.createElement('div');ball.className='ball';el.appendChild(ball);const t0=performance.now(),D=1100,hgt=Math.min(r.height*.45,140);
-  (function fr(t){const k=Math.min(1,(t-t0)/D);const x=x0+(x1-x0)*k,y=y0+(y1-y0)*k-4*hgt*k*(1-k);ball.style.left=x+'px';ball.style.top=y+'px';
-    if(k<1)requestAnimationFrame(fr);else{ball.remove();const pf=document.createElement('div');pf.className='poof';pf.textContent='💥';pf.style.left=(x-12)+'px';pf.style.top=(y-14)+'px';el.appendChild(pf);setTimeout(()=>pf.remove(),650);
-      const bb=b.querySelector('.bub');bb.textContent=pick(['¡Oye!','¡Me las vas a pagar!','¡Jajaja!','¡Auch!','¡Ya vas a ver!']);bb.classList.add('on');setTimeout(()=>bb.classList.remove('on'),1800)}})(t0)}
+  throwsN++;const it=throwsN>14&&Math.random()<Math.min(.8,(throwsN-14)/30)?pick(ITEMS):null;
+  const ball=document.createElement('div');if(it){ball.className='thing';ball.textContent=it[0]}else ball.className='ball';el.appendChild(ball);const t0=performance.now(),D=1000+Math.random()*300,hgt=Math.min(r.height*.45,140)*(.6+Math.random()*.6),spin=(Math.random()<.5?-1:1)*(540+Math.random()*540);
+  (function fr(t){const k=Math.min(1,(t-t0)/D);const x=x0+(x1-x0)*k,y=y0+(y1-y0)*k-4*hgt*k*(1-k);ball.style.left=x+'px';ball.style.top=y+'px';if(it)ball.style.transform='rotate('+(spin*k)+'deg)';
+    if(k<1)requestAnimationFrame(fr);else{ball.remove();hitSm(el,b);try{if(VO.sfx&&document.body.classList.contains('sceneonly'))noise(.12,.12,0,'lowpass',it?1400:700)}catch(e){}const pf=document.createElement('div');pf.className='poof';pf.textContent=it?it[1]:'💥';pf.style.left=(x-12)+'px';pf.style.top=(y-14)+'px';el.appendChild(pf);setTimeout(()=>pf.remove(),650);
+      const bb=b.querySelector('.bub');bb.textContent=it?pick({'🥚':['¡Un huevo! 🤢','¡Me dejaste amarillo!'],'👟':['¡¿Un zapato?!','¡Devuélveme el zapato!'],'🥾':['¡¿Una bota?!','¡Eso dolió!'],'🍪':['¡Rica la galleta!','¡Ñam!'],'🔔':['¡Dinnng!','¡Me sonó la cabeza!'],'🌲':['¡Me tiraron un pino!','¡Auxilio!']}[it[0]]||['¡Oye!','¡Dulce venganza!']):pick(['¡Oye!','¡Me las vas a pagar!','¡Jajaja!','¡Auch!','¡Ya vas a ver!']);bb.classList.add('on');setTimeout(()=>bb.classList.remove('on'),1800)}})(t0)}
 /* ---------- render con foco preservado ---------- */
 function render(){
   const a=document.activeElement; let keep=null;
@@ -3055,7 +3075,7 @@ SCREENS.asr=()=>{
   const p1=R?R.peaje:false, nch=R&&R.nchal!=null?R.nchal:2, mx=(R&&R.max)||3;
   const rules=['Se sortea el orden. Hay un regalo envuelto por persona, numerados.','<b>1ª vuelta (libre):</b> en tu turno <b>abres un regalo nuevo</b> o <b>robas uno ya abierto</b>'+(p1?' (pagando peaje: giras la ruleta y cumples el castigo 🎡).':'.'),'Si abres uno nuevo y no te gusta, puedes cambiarlo por uno ya abierto: el otro se queda con el que abriste.','Al que le robaron juega de inmediato: abre uno nuevo o roba otro. <b>No puede recuperar al tiro el que le acaban de quitar.</b>','Un regalo robado <b>'+mx+' veces</b> queda congelado 🔒 y ya no se mueve.','El turno termina cuando alguien abre un regalo nuevo (y decide si se lo queda o lo cambia).',nch?'<b>'+(nch===2?'2ª y 3ª vuelta':'2ª vuelta')+' (con desafío):</b> de nuevo en orden, cada uno puede intentar quedarse con un regalo no congelado. Para eso debe ganar un <b>desafío</b> que sale de la ruleta de juegos: imitación, mímica, verdades y una mentira (5 frases de la entrevista), duelo de respuestas absurdas, duelo de ¿quién es más probable? o ruleta del castigo. Si gana, intercambian regalos; si pierde, se queda con el suyo.':'Cuando se abre el último regalo, termina el juego.','Cada decisión tiene tiempo: si se acaba, ¡a decidir ya!'];
   if(!R||R.phase==='setup'){
-    const sel=(R&&R.sel)||S.players.map(p=>p.pid);
+    const sel=S.players.map(p=>p.pid);
     return header('🎁','El Gran Juego: Amigo Secreto Robado',null)+`<div class="grid g2"><div class="card"><h2>Reglas</h2><ol class="rules">${rules.map(r=>'<li>'+r+'</li>').join('')}</ol></div>
     <div class="card"><h2>Preparar</h2><p>¿Quiénes participan? (uno por regalo)</p><div>${S.players.map(p=>`<label class="chip"><input type="checkbox" class="asrp" value="${p.pid}" ${sel.includes(p.pid)?'checked':''}> ${av(p.pid)} ${esc(p.name)}</label>`).join('')}</div>
     <div class="row" style="margin-top:10px"><label>Vueltas con desafío <select id="achal"><option value="2" selected>2 (total 3 vueltas)</option><option value="1">1 (total 2 vueltas)</option><option value="0">0 (solo vuelta libre)</option></select></label>
@@ -3301,7 +3321,7 @@ const A=window.A={
   /* amigo secreto robado */
   asrSnap(){S.asrHist.push(JSON.stringify(S.asr));if(S.asrHist.length>40)S.asrHist.shift()},
   asrStart(){
-    const sel=[...document.querySelectorAll('.asrp:checked')].map(i=>i.value);if(sel.length<3){alert('Se necesitan al menos 3 participantes');return}
+    const sel=[...document.querySelectorAll('.asrp:checked')].map(i=>i.value);if(sel.length<3){alert('Marca al menos 3 participantes: toca sus nombres para que queden en dorado.');return}
     A.asrBegin(sel,{max:+$('#amax').value,secs:+$('#asecs').value,peaje:$('#apeaje').checked,nchal:+$('#achal').value})},
   asrBegin(sel,{max,secs,peaje,nchal}){
     const order=shuffle(sel);
